@@ -1,0 +1,253 @@
+import { useState } from "react";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { supabase } from "@/integrations/supabase/client";
+import { Button } from "@/components/ui/button";
+import { Progress } from "@/components/ui/progress";
+import { Badge } from "@/components/ui/badge";
+import { Plus, ChevronRight, ChevronDown, MoreHorizontal, Calendar, User, Diamond } from "lucide-react";
+import { CreateTaskDialog } from "../dialogs/CreateTaskDialog";
+import { EditTaskDialog } from "../dialogs/EditTaskDialog";
+import { format } from "date-fns";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import { toast } from "sonner";
+
+interface ListViewProps {
+  projectId: string;
+}
+
+interface Task {
+  id: string;
+  name: string;
+  description: string | null;
+  assignee: string | null;
+  progress: number;
+  start_date: string | null;
+  end_date: string | null;
+  team_id: string | null;
+  is_milestone: boolean;
+  parent_id: string | null;
+  children?: Task[];
+}
+
+export const ListView = ({ projectId }: ListViewProps) => {
+  const [expandedTasks, setExpandedTasks] = useState<Set<string>>(new Set());
+  const [isCreateDialogOpen, setIsCreateDialogOpen] = useState(false);
+  const [editingTask, setEditingTask] = useState<Task | null>(null);
+  const [parentTaskId, setParentTaskId] = useState<string | null>(null);
+  const queryClient = useQueryClient();
+
+  const { data: tasks = [], isLoading } = useQuery({
+    queryKey: ["tasks", projectId],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("tasks")
+        .select("*")
+        .eq("project_id", projectId)
+        .order("position");
+      
+      if (error) throw error;
+      return buildTaskTree(data);
+    },
+  });
+
+  const buildTaskTree = (flatTasks: any[]): Task[] => {
+    const taskMap = new Map<string, Task>();
+    const rootTasks: Task[] = [];
+
+    flatTasks.forEach(task => {
+      taskMap.set(task.id, { ...task, children: [] });
+    });
+
+    flatTasks.forEach(task => {
+      const taskNode = taskMap.get(task.id)!;
+      if (task.parent_id) {
+        const parent = taskMap.get(task.parent_id);
+        if (parent) {
+          parent.children!.push(taskNode);
+        }
+      } else {
+        rootTasks.push(taskNode);
+      }
+    });
+
+    return rootTasks;
+  };
+
+  const deleteTask = useMutation({
+    mutationFn: async (taskId: string) => {
+      const { error } = await supabase
+        .from("tasks")
+        .delete()
+        .eq("id", taskId);
+      
+      if (error) throw error;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["tasks", projectId] });
+      toast.success("Task deleted successfully");
+    },
+  });
+
+  const toggleExpand = (taskId: string) => {
+    const newExpanded = new Set(expandedTasks);
+    if (newExpanded.has(taskId)) {
+      newExpanded.delete(taskId);
+    } else {
+      newExpanded.add(taskId);
+    }
+    setExpandedTasks(newExpanded);
+  };
+
+  const renderTask = (task: Task, level: number = 0) => {
+    const hasChildren = task.children && task.children.length > 0;
+    const isExpanded = expandedTasks.has(task.id);
+
+    return (
+      <div key={task.id}>
+        <div
+          className="flex items-center gap-3 p-3 hover:bg-muted/50 transition-colors border-b group"
+          style={{ paddingLeft: `${level * 2 + 1}rem` }}
+        >
+          {hasChildren ? (
+            <Button
+              variant="ghost"
+              size="sm"
+              className="h-6 w-6 p-0"
+              onClick={() => toggleExpand(task.id)}
+            >
+              {isExpanded ? (
+                <ChevronDown className="h-4 w-4" />
+              ) : (
+                <ChevronRight className="h-4 w-4" />
+              )}
+            </Button>
+          ) : (
+            <div className="w-6" />
+          )}
+
+          {task.is_milestone && (
+            <Diamond className="h-4 w-4 text-warning fill-warning" />
+          )}
+
+          <div className="flex-1 min-w-0">
+            <div className="flex items-center gap-2">
+              <span className="font-medium truncate">{task.name}</span>
+              {task.assignee && (
+                <Badge variant="outline" className="gap-1">
+                  <User className="h-3 w-3" />
+                  {task.assignee}
+                </Badge>
+              )}
+            </div>
+            {task.description && (
+              <p className="text-sm text-muted-foreground truncate mt-1">
+                {task.description}
+              </p>
+            )}
+          </div>
+
+          <div className="flex items-center gap-3">
+            {task.start_date && task.end_date && (
+              <div className="flex items-center gap-1 text-sm text-muted-foreground">
+                <Calendar className="h-4 w-4" />
+                <span>
+                  {format(new Date(task.start_date), "MMM d")} - {format(new Date(task.end_date), "MMM d")}
+                </span>
+              </div>
+            )}
+
+            <div className="flex items-center gap-2 w-32">
+              <Progress value={task.progress} className="h-2" />
+              <span className="text-sm font-medium w-12 text-right">{task.progress}%</span>
+            </div>
+
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button variant="ghost" size="sm" className="h-8 w-8 p-0 opacity-0 group-hover:opacity-100">
+                  <MoreHorizontal className="h-4 w-4" />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end">
+                <DropdownMenuItem onClick={() => {
+                  setParentTaskId(task.id);
+                  setIsCreateDialogOpen(true);
+                }}>
+                  Add Subtask
+                </DropdownMenuItem>
+                <DropdownMenuItem onClick={() => setEditingTask(task)}>
+                  Edit
+                </DropdownMenuItem>
+                <DropdownMenuItem 
+                  onClick={() => deleteTask.mutate(task.id)}
+                  className="text-destructive"
+                >
+                  Delete
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          </div>
+        </div>
+
+        {isExpanded && hasChildren && (
+          <div>
+            {task.children!.map(child => renderTask(child, level + 1))}
+          </div>
+        )}
+      </div>
+    );
+  };
+
+  if (isLoading) {
+    return (
+      <div className="flex items-center justify-center py-12">
+        <div className="text-muted-foreground">Loading tasks...</div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-4">
+      <div className="flex items-center justify-between">
+        <h2 className="text-xl font-semibold">Task List</h2>
+        <Button onClick={() => {
+          setParentTaskId(null);
+          setIsCreateDialogOpen(true);
+        }} className="gap-2">
+          <Plus className="h-4 w-4" />
+          Add Task
+        </Button>
+      </div>
+
+      <div className="border rounded-lg bg-card overflow-hidden">
+        {tasks.length === 0 ? (
+          <div className="text-center py-12 text-muted-foreground">
+            No tasks yet. Create your first task to get started!
+          </div>
+        ) : (
+          tasks.map(task => renderTask(task))
+        )}
+      </div>
+
+      <CreateTaskDialog
+        open={isCreateDialogOpen}
+        onOpenChange={setIsCreateDialogOpen}
+        projectId={projectId}
+        parentTaskId={parentTaskId}
+      />
+
+      {editingTask && (
+        <EditTaskDialog
+          task={editingTask}
+          open={!!editingTask}
+          onOpenChange={(open) => !open && setEditingTask(null)}
+          projectId={projectId}
+        />
+      )}
+    </div>
+  );
+};
