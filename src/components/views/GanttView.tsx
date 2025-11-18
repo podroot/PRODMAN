@@ -72,7 +72,7 @@ export const GanttView = ({ projectId }: GanttViewProps) => {
       <div className="border rounded-lg bg-card overflow-auto">
         <div className="min-w-[800px]">
           {/* Timeline header */}
-          <div className="flex border-b bg-muted/50 sticky top-0">
+          <div className="flex border-b bg-muted/50 sticky top-0 z-10">
             <div className="w-64 p-3 font-semibold border-r">Task Name</div>
             <div className="flex-1 relative h-12">
               {dateRange.filter((_, i) => i % Math.ceil(totalDays / 30) === 0).map((date, i) => (
@@ -111,11 +111,11 @@ export const GanttView = ({ projectId }: GanttViewProps) => {
                       className="absolute top-1/2 -translate-y-1/2"
                       style={{ left: position.left }}
                     >
-                      <Diamond className="h-6 w-6 text-warning fill-warning" />
+                      <Diamond className="h-5 w-5 text-warning fill-warning" />
                     </div>
                   ) : (
                     <div
-                      className="absolute top-1/2 -translate-y-1/2 h-8 rounded-md overflow-hidden"
+                      className="absolute top-1/2 -translate-y-1/2 h-5 rounded overflow-hidden shadow-sm"
                       style={position}
                     >
                       <div className={`h-full ${getProgressColor(task.progress)}`}>
@@ -125,7 +125,7 @@ export const GanttView = ({ projectId }: GanttViewProps) => {
                         />
                       </div>
                       <div className="absolute inset-0 flex items-center px-2 text-xs font-medium text-foreground">
-                        {task.name}
+                        <span className="truncate">{task.name}</span>
                       </div>
                     </div>
                   )}
