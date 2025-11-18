@@ -1,17 +1,19 @@
 import { useState } from "react";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Button } from "@/components/ui/button";
-import { Plus, LayoutList, Kanban, BarChart3, Network } from "lucide-react";
+import { Plus, LayoutList, Kanban, BarChart3, Network, Users } from "lucide-react";
 import { ListView } from "@/components/views/ListView";
 import { KanbanView } from "@/components/views/KanbanView";
 import { GanttView } from "@/components/views/GanttView";
 import { TreeView } from "@/components/views/TreeView";
 import { ProjectSelector } from "@/components/ProjectSelector";
 import { CreateProjectDialog } from "@/components/dialogs/CreateProjectDialog";
+import { useNavigate } from "react-router-dom";
 
 const Dashboard = () => {
   const [selectedProjectId, setSelectedProjectId] = useState<string | null>(null);
   const [isCreateProjectOpen, setIsCreateProjectOpen] = useState(false);
+  const navigate = useNavigate();
 
   return (
     <div className="min-h-screen bg-background">
@@ -27,13 +29,23 @@ const Dashboard = () => {
                 onSelectProject={setSelectedProjectId}
               />
             </div>
-            <Button 
-              onClick={() => setIsCreateProjectOpen(true)}
-              className="gap-2"
-            >
-              <Plus className="h-4 w-4" />
-              New Project
-            </Button>
+            <div className="flex gap-2">
+              <Button 
+                variant="outline"
+                onClick={() => navigate("/teams")}
+                className="gap-2"
+              >
+                <Users className="h-4 w-4" />
+                Teams
+              </Button>
+              <Button 
+                onClick={() => setIsCreateProjectOpen(true)}
+                className="gap-2"
+              >
+                <Plus className="h-4 w-4" />
+                New Project
+              </Button>
+            </div>
           </div>
         </div>
       </header>
