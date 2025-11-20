@@ -57,6 +57,12 @@ export const EditTaskDialog = ({
   const [endDate, setEndDate] = useState(task.end_date || "");
   const [teamId, setTeamId] = useState(task.team_id || "");
   const [isMilestone, setIsMilestone] = useState(task.is_milestone);
+  const [designProgress, setDesignProgress] = useState((task as any).design_progress || 0);
+  const [manufactureProgress, setManufactureProgress] = useState((task as any).manufacture_progress || 0);
+  const [testProgress, setTestProgress] = useState((task as any).test_progress || 0);
+  const [partsBom, setPartsBom] = useState<Array<{name: string; quantity: number; cost: number; supplier: string}>>(
+    typeof (task as any).parts_bom === 'string' ? JSON.parse((task as any).parts_bom || '[]') : ((task as any).parts_bom || [])
+  );
   const queryClient = useQueryClient();
 
   useEffect(() => {
@@ -68,6 +74,12 @@ export const EditTaskDialog = ({
     setEndDate(task.end_date || "");
     setTeamId(task.team_id || "");
     setIsMilestone(task.is_milestone);
+    setDesignProgress((task as any).design_progress || 0);
+    setManufactureProgress((task as any).manufacture_progress || 0);
+    setTestProgress((task as any).test_progress || 0);
+    setPartsBom(
+      typeof (task as any).parts_bom === 'string' ? JSON.parse((task as any).parts_bom || '[]') : ((task as any).parts_bom || [])
+    );
   }, [task]);
 
   const { data: teams = [] } = useQuery({
@@ -96,6 +108,10 @@ export const EditTaskDialog = ({
           end_date: endDate || null,
           team_id: teamId || null,
           is_milestone: isMilestone,
+          design_progress: designProgress,
+          manufacture_progress: manufactureProgress,
+          test_progress: testProgress,
+          parts_bom: JSON.stringify(partsBom),
         })
         .eq("id", task.id)
         .select()
@@ -228,6 +244,116 @@ export const EditTaskDialog = ({
                 checked={isMilestone}
                 onCheckedChange={setIsMilestone}
               />
+            </div>
+
+            <div className="border-t pt-4 mt-2">
+              <h3 className="font-semibold mb-3">DMT Progress</h3>
+              
+              <div className="grid gap-3">
+                <div className="grid gap-2">
+                  <div className="flex items-center justify-between">
+                    <Label>Design: {designProgress}%</Label>
+                  </div>
+                  <Slider
+                    value={[designProgress]}
+                    onValueChange={(value) => setDesignProgress(value[0])}
+                    max={100}
+                    step={5}
+                    className="w-full"
+                  />
+                </div>
+
+                <div className="grid gap-2">
+                  <div className="flex items-center justify-between">
+                    <Label>Manufacture: {manufactureProgress}%</Label>
+                  </div>
+                  <Slider
+                    value={[manufactureProgress]}
+                    onValueChange={(value) => setManufactureProgress(value[0])}
+                    max={100}
+                    step={5}
+                    className="w-full"
+                  />
+                </div>
+
+                <div className="grid gap-2">
+                  <div className="flex items-center justify-between">
+                    <Label>Test: {testProgress}%</Label>
+                  </div>
+                  <Slider
+                    value={[testProgress]}
+                    onValueChange={(value) => setTestProgress(value[0])}
+                    max={100}
+                    step={5}
+                    className="w-full"
+                  />
+                </div>
+              </div>
+            </div>
+
+            <div className="border-t pt-4 mt-2">
+              <div className="flex items-center justify-between mb-3">
+                <h3 className="font-semibold">Bill of Materials (BOM)</h3>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setPartsBom([...partsBom, { name: "", quantity: 1, cost: 0, supplier: "" }])}
+                >
+                  Add Part
+                </Button>
+              </div>
+              
+              {partsBom.map((part, index) => (
+                <div key={index} className="grid grid-cols-5 gap-2 mb-2">
+                  <Input
+                    placeholder="Part name"
+                    value={part.name}
+                    onChange={(e) => {
+                      const updated = [...partsBom];
+                      updated[index].name = e.target.value;
+                      setPartsBom(updated);
+                    }}
+                  />
+                  <Input
+                    type="number"
+                    placeholder="Qty"
+                    value={part.quantity}
+                    onChange={(e) => {
+                      const updated = [...partsBom];
+                      updated[index].quantity = Number(e.target.value);
+                      setPartsBom(updated);
+                    }}
+                  />
+                  <Input
+                    type="number"
+                    placeholder="Cost"
+                    value={part.cost}
+                    onChange={(e) => {
+                      const updated = [...partsBom];
+                      updated[index].cost = Number(e.target.value);
+                      setPartsBom(updated);
+                    }}
+                  />
+                  <Input
+                    placeholder="Supplier"
+                    value={part.supplier}
+                    onChange={(e) => {
+                      const updated = [...partsBom];
+                      updated[index].supplier = e.target.value;
+                      setPartsBom(updated);
+                    }}
+                  />
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => setPartsBom(partsBom.filter((_, i) => i !== index))}
+                  >
+                    Remove
+                  </Button>
+                </div>
+              ))}
             </div>
           </div>
           

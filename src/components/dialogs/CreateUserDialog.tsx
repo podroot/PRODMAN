@@ -1,0 +1,128 @@
+import { useState } from "react";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { supabase } from "@/integrations/supabase/client";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { toast } from "@/hooks/use-toast";
+
+interface CreateUserDialogProps {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+}
+
+export const CreateUserDialog = ({ open, onOpenChange }: CreateUserDialogProps) => {
+  const queryClient = useQueryClient();
+  const [username, setUsername] = useState("");
+  const [pin, setPin] = useState("");
+  const [fullName, setFullName] = useState("");
+  const [role, setRole] = useState<"admin" | "user">("user");
+
+  const createMutation = useMutation({
+    mutationFn: async () => {
+      if (!username || !pin) {
+        throw new Error("Username and PIN are required");
+      }
+      if (pin.length !== 4 || !/^\d+$/.test(pin)) {
+        throw new Error("PIN must be exactly 4 digits");
+      }
+
+      const { error } = await supabase.from("users").insert({
+        username,
+        pin,
+        full_name: fullName || null,
+        role,
+      });
+      if (error) throw error;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["users"] });
+      toast({ title: "User created successfully" });
+      onOpenChange(false);
+      setUsername("");
+      setPin("");
+      setFullName("");
+      setRole("user");
+    },
+    onError: (error: any) => {
+      toast({
+        title: "Error",
+        description: error.message,
+        variant: "destructive",
+      });
+    },
+  });
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>Create New User</DialogTitle>
+        </DialogHeader>
+        <div className="space-y-4">
+          <div className="space-y-2">
+            <Label htmlFor="username">Username</Label>
+            <Input
+              id="username"
+              value={username}
+              onChange={(e) => setUsername(e.target.value)}
+              placeholder="Enter username"
+            />
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="pin">4-Digit PIN</Label>
+            <Input
+              id="pin"
+              type="password"
+              value={pin}
+              onChange={(e) => setPin(e.target.value)}
+              maxLength={4}
+              placeholder="Enter 4-digit PIN"
+            />
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="fullName">Full Name (Optional)</Label>
+            <Input
+              id="fullName"
+              value={fullName}
+              onChange={(e) => setFullName(e.target.value)}
+              placeholder="Enter full name"
+            />
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="role">Role</Label>
+            <Select value={role} onValueChange={(value: any) => setRole(value)}>
+              <SelectTrigger>
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="user">User</SelectItem>
+                <SelectItem value="admin">Admin</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
+          <Button
+            onClick={() => createMutation.mutate()}
+            disabled={createMutation.isPending}
+            className="w-full"
+          >
+            Create User
+          </Button>
+        </div>
+      </DialogContent>
+    </Dialog>
+  );
+};
