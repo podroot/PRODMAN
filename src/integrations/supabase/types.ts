@@ -54,48 +54,60 @@ export type Database = {
           assignee: string | null
           created_at: string
           description: string | null
+          design_progress: number | null
           end_date: string | null
           id: string
           is_milestone: boolean
+          manufacture_progress: number | null
           name: string
           parent_id: string | null
+          parts_bom: Json | null
           position: number
           progress: number
           project_id: string
           start_date: string | null
           team_id: string | null
+          test_progress: number | null
           updated_at: string
         }
         Insert: {
           assignee?: string | null
           created_at?: string
           description?: string | null
+          design_progress?: number | null
           end_date?: string | null
           id?: string
           is_milestone?: boolean
+          manufacture_progress?: number | null
           name: string
           parent_id?: string | null
+          parts_bom?: Json | null
           position?: number
           progress?: number
           project_id: string
           start_date?: string | null
           team_id?: string | null
+          test_progress?: number | null
           updated_at?: string
         }
         Update: {
           assignee?: string | null
           created_at?: string
           description?: string | null
+          design_progress?: number | null
           end_date?: string | null
           id?: string
           is_milestone?: boolean
+          manufacture_progress?: number | null
           name?: string
           parent_id?: string | null
+          parts_bom?: Json | null
           position?: number
           progress?: number
           project_id?: string
           start_date?: string | null
           team_id?: string | null
+          test_progress?: number | null
           updated_at?: string
         }
         Relationships: [
@@ -143,15 +155,45 @@ export type Database = {
         }
         Relationships: []
       }
+      users: {
+        Row: {
+          created_at: string | null
+          full_name: string | null
+          id: string
+          pin: string
+          role: Database["public"]["Enums"]["app_role"]
+          updated_at: string | null
+          username: string
+        }
+        Insert: {
+          created_at?: string | null
+          full_name?: string | null
+          id?: string
+          pin: string
+          role?: Database["public"]["Enums"]["app_role"]
+          updated_at?: string | null
+          username: string
+        }
+        Update: {
+          created_at?: string | null
+          full_name?: string | null
+          id?: string
+          pin?: string
+          role?: Database["public"]["Enums"]["app_role"]
+          updated_at?: string | null
+          username?: string
+        }
+        Relationships: []
+      }
     }
     Views: {
       [_ in never]: never
     }
     Functions: {
-      [_ in never]: never
+      calculate_task_progress: { Args: { task_id: string }; Returns: number }
     }
     Enums: {
-      [_ in never]: never
+      app_role: "admin" | "user"
     }
     CompositeTypes: {
       [_ in never]: never
@@ -278,6 +320,8 @@ export type CompositeTypes<
 
 export const Constants = {
   public: {
-    Enums: {},
+    Enums: {
+      app_role: ["admin", "user"],
+    },
   },
 } as const
