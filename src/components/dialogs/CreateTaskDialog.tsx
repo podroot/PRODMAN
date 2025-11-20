@@ -45,6 +45,10 @@ export const CreateTaskDialog = ({
   const [endDate, setEndDate] = useState("");
   const [teamId, setTeamId] = useState<string>("");
   const [isMilestone, setIsMilestone] = useState(false);
+  const [designProgress, setDesignProgress] = useState(0);
+  const [manufactureProgress, setManufactureProgress] = useState(0);
+  const [testProgress, setTestProgress] = useState(0);
+  const [partsBom, setPartsBom] = useState<Array<{name: string; quantity: number; cost: number; supplier: string}>>([]);
   const queryClient = useQueryClient();
 
   const { data: teams = [] } = useQuery({
@@ -75,6 +79,10 @@ export const CreateTaskDialog = ({
           end_date: endDate || null,
           team_id: teamId || null,
           is_milestone: isMilestone,
+          design_progress: designProgress,
+          manufacture_progress: manufactureProgress,
+          test_progress: testProgress,
+          parts_bom: JSON.stringify(partsBom),
         })
         .select()
         .single();
@@ -103,6 +111,10 @@ export const CreateTaskDialog = ({
     setEndDate("");
     setTeamId("");
     setIsMilestone(false);
+    setDesignProgress(0);
+    setManufactureProgress(0);
+    setTestProgress(0);
+    setPartsBom([]);
   };
 
   const handleSubmit = (e: React.FormEvent) => {
@@ -220,6 +232,116 @@ export const CreateTaskDialog = ({
                 checked={isMilestone}
                 onCheckedChange={setIsMilestone}
               />
+            </div>
+
+            <div className="border-t pt-4 mt-2">
+              <h3 className="font-semibold mb-3">DMT Progress</h3>
+              
+              <div className="grid gap-3">
+                <div className="grid gap-2">
+                  <div className="flex items-center justify-between">
+                    <Label>Design: {designProgress}%</Label>
+                  </div>
+                  <Slider
+                    value={[designProgress]}
+                    onValueChange={(value) => setDesignProgress(value[0])}
+                    max={100}
+                    step={5}
+                    className="w-full"
+                  />
+                </div>
+
+                <div className="grid gap-2">
+                  <div className="flex items-center justify-between">
+                    <Label>Manufacture: {manufactureProgress}%</Label>
+                  </div>
+                  <Slider
+                    value={[manufactureProgress]}
+                    onValueChange={(value) => setManufactureProgress(value[0])}
+                    max={100}
+                    step={5}
+                    className="w-full"
+                  />
+                </div>
+
+                <div className="grid gap-2">
+                  <div className="flex items-center justify-between">
+                    <Label>Test: {testProgress}%</Label>
+                  </div>
+                  <Slider
+                    value={[testProgress]}
+                    onValueChange={(value) => setTestProgress(value[0])}
+                    max={100}
+                    step={5}
+                    className="w-full"
+                  />
+                </div>
+              </div>
+            </div>
+
+            <div className="border-t pt-4 mt-2">
+              <div className="flex items-center justify-between mb-3">
+                <h3 className="font-semibold">Bill of Materials (BOM)</h3>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setPartsBom([...partsBom, { name: "", quantity: 1, cost: 0, supplier: "" }])}
+                >
+                  Add Part
+                </Button>
+              </div>
+              
+              {partsBom.map((part, index) => (
+                <div key={index} className="grid grid-cols-5 gap-2 mb-2">
+                  <Input
+                    placeholder="Part name"
+                    value={part.name}
+                    onChange={(e) => {
+                      const updated = [...partsBom];
+                      updated[index].name = e.target.value;
+                      setPartsBom(updated);
+                    }}
+                  />
+                  <Input
+                    type="number"
+                    placeholder="Qty"
+                    value={part.quantity}
+                    onChange={(e) => {
+                      const updated = [...partsBom];
+                      updated[index].quantity = Number(e.target.value);
+                      setPartsBom(updated);
+                    }}
+                  />
+                  <Input
+                    type="number"
+                    placeholder="Cost"
+                    value={part.cost}
+                    onChange={(e) => {
+                      const updated = [...partsBom];
+                      updated[index].cost = Number(e.target.value);
+                      setPartsBom(updated);
+                    }}
+                  />
+                  <Input
+                    placeholder="Supplier"
+                    value={part.supplier}
+                    onChange={(e) => {
+                      const updated = [...partsBom];
+                      updated[index].supplier = e.target.value;
+                      setPartsBom(updated);
+                    }}
+                  />
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => setPartsBom(partsBom.filter((_, i) => i !== index))}
+                  >
+                    Remove
+                  </Button>
+                </div>
+              ))}
             </div>
           </div>
           
