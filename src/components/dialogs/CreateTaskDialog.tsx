@@ -14,7 +14,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Switch } from "@/components/ui/switch";
-import { Slider } from "@/components/ui/slider";
+import { Checkbox } from "@/components/ui/checkbox";
 import {
   Select,
   SelectContent,
@@ -40,15 +40,36 @@ export const CreateTaskDialog = ({
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
   const [assignee, setAssignee] = useState("");
-  const [progress, setProgress] = useState(0);
   const [startDate, setStartDate] = useState("");
   const [endDate, setEndDate] = useState("");
   const [teamId, setTeamId] = useState<string>("");
   const [isMilestone, setIsMilestone] = useState(false);
-  const [designProgress, setDesignProgress] = useState(0);
-  const [manufactureProgress, setManufactureProgress] = useState(0);
-  const [testProgress, setTestProgress] = useState(0);
   const [partsBom, setPartsBom] = useState<Array<{name: string; quantity: number; cost: number; supplier: string}>>([]);
+  
+  // 4 General task levels
+  const [level1, setLevel1] = useState(false);
+  const [level2, setLevel2] = useState(false);
+  const [level3, setLevel3] = useState(false);
+  const [level4, setLevel4] = useState(false);
+  
+  // 4 Design levels
+  const [designLevel1, setDesignLevel1] = useState(false);
+  const [designLevel2, setDesignLevel2] = useState(false);
+  const [designLevel3, setDesignLevel3] = useState(false);
+  const [designLevel4, setDesignLevel4] = useState(false);
+  
+  // 4 Manufacture levels
+  const [manufactureLevel1, setManufactureLevel1] = useState(false);
+  const [manufactureLevel2, setManufactureLevel2] = useState(false);
+  const [manufactureLevel3, setManufactureLevel3] = useState(false);
+  const [manufactureLevel4, setManufactureLevel4] = useState(false);
+  
+  // 4 Test levels
+  const [testLevel1, setTestLevel1] = useState(false);
+  const [testLevel2, setTestLevel2] = useState(false);
+  const [testLevel3, setTestLevel3] = useState(false);
+  const [testLevel4, setTestLevel4] = useState(false);
+  
   const queryClient = useQueryClient();
 
   const { data: teams = [] } = useQuery({
@@ -74,15 +95,27 @@ export const CreateTaskDialog = ({
           name,
           description: description || null,
           assignee: assignee || null,
-          progress,
           start_date: startDate || null,
           end_date: endDate || null,
           team_id: teamId || null,
           is_milestone: isMilestone,
-          design_progress: designProgress,
-          manufacture_progress: manufactureProgress,
-          test_progress: testProgress,
           parts_bom: JSON.stringify(partsBom),
+          level_1_complete: level1,
+          level_2_complete: level2,
+          level_3_complete: level3,
+          level_4_complete: level4,
+          design_level_1: designLevel1,
+          design_level_2: designLevel2,
+          design_level_3: designLevel3,
+          design_level_4: designLevel4,
+          manufacture_level_1: manufactureLevel1,
+          manufacture_level_2: manufactureLevel2,
+          manufacture_level_3: manufactureLevel3,
+          manufacture_level_4: manufactureLevel4,
+          test_level_1: testLevel1,
+          test_level_2: testLevel2,
+          test_level_3: testLevel3,
+          test_level_4: testLevel4,
         })
         .select()
         .single();
@@ -106,15 +139,27 @@ export const CreateTaskDialog = ({
     setName("");
     setDescription("");
     setAssignee("");
-    setProgress(0);
     setStartDate("");
     setEndDate("");
     setTeamId("");
     setIsMilestone(false);
-    setDesignProgress(0);
-    setManufactureProgress(0);
-    setTestProgress(0);
     setPartsBom([]);
+    setLevel1(false);
+    setLevel2(false);
+    setLevel3(false);
+    setLevel4(false);
+    setDesignLevel1(false);
+    setDesignLevel2(false);
+    setDesignLevel3(false);
+    setDesignLevel4(false);
+    setManufactureLevel1(false);
+    setManufactureLevel2(false);
+    setManufactureLevel3(false);
+    setManufactureLevel4(false);
+    setTestLevel1(false);
+    setTestLevel2(false);
+    setTestLevel3(false);
+    setTestLevel4(false);
   };
 
   const handleSubmit = (e: React.FormEvent) => {
@@ -212,19 +257,6 @@ export const CreateTaskDialog = ({
               </div>
             </div>
 
-            <div className="grid gap-2">
-              <div className="flex items-center justify-between">
-                <Label>Progress: {progress}%</Label>
-              </div>
-              <Slider
-                value={[progress]}
-                onValueChange={(value) => setProgress(value[0])}
-                max={100}
-                step={5}
-                className="w-full"
-              />
-            </div>
-
             <div className="flex items-center justify-between">
               <Label htmlFor="milestone">Mark as Milestone</Label>
               <Switch
@@ -235,46 +267,95 @@ export const CreateTaskDialog = ({
             </div>
 
             <div className="border-t pt-4 mt-2">
-              <h3 className="font-semibold mb-3">DMT Progress</h3>
+              <h3 className="font-semibold mb-3">Task Completion Levels (25% each)</h3>
+              <div className="grid grid-cols-2 gap-3">
+                <div className="flex items-center space-x-2">
+                  <Checkbox id="level1" checked={level1} onCheckedChange={(c) => setLevel1(c as boolean)} />
+                  <Label htmlFor="level1" className="cursor-pointer font-normal">Level 1 (25%)</Label>
+                </div>
+                <div className="flex items-center space-x-2">
+                  <Checkbox id="level2" checked={level2} onCheckedChange={(c) => setLevel2(c as boolean)} />
+                  <Label htmlFor="level2" className="cursor-pointer font-normal">Level 2 (50%)</Label>
+                </div>
+                <div className="flex items-center space-x-2">
+                  <Checkbox id="level3" checked={level3} onCheckedChange={(c) => setLevel3(c as boolean)} />
+                  <Label htmlFor="level3" className="cursor-pointer font-normal">Level 3 (75%)</Label>
+                </div>
+                <div className="flex items-center space-x-2">
+                  <Checkbox id="level4" checked={level4} onCheckedChange={(c) => setLevel4(c as boolean)} />
+                  <Label htmlFor="level4" className="cursor-pointer font-normal">Level 4 (100%)</Label>
+                </div>
+              </div>
+            </div>
+
+            <div className="border-t pt-4 mt-2">
+              <h3 className="font-semibold mb-3">DMT Progress (4 Levels Each - 25% per level)</h3>
               
-              <div className="grid gap-3">
-                <div className="grid gap-2">
-                  <div className="flex items-center justify-between">
-                    <Label>Design: {designProgress}%</Label>
+              <div className="space-y-4">
+                <div className="space-y-2">
+                  <span className="text-sm font-medium">Design Stage</span>
+                  <div className="grid grid-cols-2 gap-2 pl-3">
+                    <div className="flex items-center space-x-2">
+                      <Checkbox id="design1" checked={designLevel1} onCheckedChange={(c) => setDesignLevel1(c as boolean)} />
+                      <Label htmlFor="design1" className="cursor-pointer font-normal text-sm">Level 1</Label>
+                    </div>
+                    <div className="flex items-center space-x-2">
+                      <Checkbox id="design2" checked={designLevel2} onCheckedChange={(c) => setDesignLevel2(c as boolean)} />
+                      <Label htmlFor="design2" className="cursor-pointer font-normal text-sm">Level 2</Label>
+                    </div>
+                    <div className="flex items-center space-x-2">
+                      <Checkbox id="design3" checked={designLevel3} onCheckedChange={(c) => setDesignLevel3(c as boolean)} />
+                      <Label htmlFor="design3" className="cursor-pointer font-normal text-sm">Level 3</Label>
+                    </div>
+                    <div className="flex items-center space-x-2">
+                      <Checkbox id="design4" checked={designLevel4} onCheckedChange={(c) => setDesignLevel4(c as boolean)} />
+                      <Label htmlFor="design4" className="cursor-pointer font-normal text-sm">Level 4</Label>
+                    </div>
                   </div>
-                  <Slider
-                    value={[designProgress]}
-                    onValueChange={(value) => setDesignProgress(value[0])}
-                    max={100}
-                    step={5}
-                    className="w-full"
-                  />
                 </div>
-
-                <div className="grid gap-2">
-                  <div className="flex items-center justify-between">
-                    <Label>Manufacture: {manufactureProgress}%</Label>
+                
+                <div className="space-y-2">
+                  <span className="text-sm font-medium">Manufacture Stage</span>
+                  <div className="grid grid-cols-2 gap-2 pl-3">
+                    <div className="flex items-center space-x-2">
+                      <Checkbox id="manufacture1" checked={manufactureLevel1} onCheckedChange={(c) => setManufactureLevel1(c as boolean)} />
+                      <Label htmlFor="manufacture1" className="cursor-pointer font-normal text-sm">Level 1</Label>
+                    </div>
+                    <div className="flex items-center space-x-2">
+                      <Checkbox id="manufacture2" checked={manufactureLevel2} onCheckedChange={(c) => setManufactureLevel2(c as boolean)} />
+                      <Label htmlFor="manufacture2" className="cursor-pointer font-normal text-sm">Level 2</Label>
+                    </div>
+                    <div className="flex items-center space-x-2">
+                      <Checkbox id="manufacture3" checked={manufactureLevel3} onCheckedChange={(c) => setManufactureLevel3(c as boolean)} />
+                      <Label htmlFor="manufacture3" className="cursor-pointer font-normal text-sm">Level 3</Label>
+                    </div>
+                    <div className="flex items-center space-x-2">
+                      <Checkbox id="manufacture4" checked={manufactureLevel4} onCheckedChange={(c) => setManufactureLevel4(c as boolean)} />
+                      <Label htmlFor="manufacture4" className="cursor-pointer font-normal text-sm">Level 4</Label>
+                    </div>
                   </div>
-                  <Slider
-                    value={[manufactureProgress]}
-                    onValueChange={(value) => setManufactureProgress(value[0])}
-                    max={100}
-                    step={5}
-                    className="w-full"
-                  />
                 </div>
-
-                <div className="grid gap-2">
-                  <div className="flex items-center justify-between">
-                    <Label>Test: {testProgress}%</Label>
+                
+                <div className="space-y-2">
+                  <span className="text-sm font-medium">Test Stage</span>
+                  <div className="grid grid-cols-2 gap-2 pl-3">
+                    <div className="flex items-center space-x-2">
+                      <Checkbox id="test1" checked={testLevel1} onCheckedChange={(c) => setTestLevel1(c as boolean)} />
+                      <Label htmlFor="test1" className="cursor-pointer font-normal text-sm">Level 1</Label>
+                    </div>
+                    <div className="flex items-center space-x-2">
+                      <Checkbox id="test2" checked={testLevel2} onCheckedChange={(c) => setTestLevel2(c as boolean)} />
+                      <Label htmlFor="test2" className="cursor-pointer font-normal text-sm">Level 2</Label>
+                    </div>
+                    <div className="flex items-center space-x-2">
+                      <Checkbox id="test3" checked={testLevel3} onCheckedChange={(c) => setTestLevel3(c as boolean)} />
+                      <Label htmlFor="test3" className="cursor-pointer font-normal text-sm">Level 3</Label>
+                    </div>
+                    <div className="flex items-center space-x-2">
+                      <Checkbox id="test4" checked={testLevel4} onCheckedChange={(c) => setTestLevel4(c as boolean)} />
+                      <Label htmlFor="test4" className="cursor-pointer font-normal text-sm">Level 4</Label>
+                    </div>
                   </div>
-                  <Slider
-                    value={[testProgress]}
-                    onValueChange={(value) => setTestProgress(value[0])}
-                    max={100}
-                    step={5}
-                    className="w-full"
-                  />
                 </div>
               </div>
             </div>
