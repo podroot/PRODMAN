@@ -54,10 +54,22 @@ export type Database = {
           assignee: string | null
           created_at: string
           description: string | null
+          design_level_1: boolean | null
+          design_level_2: boolean | null
+          design_level_3: boolean | null
+          design_level_4: boolean | null
           design_progress: number | null
           end_date: string | null
           id: string
           is_milestone: boolean
+          level_1_complete: boolean | null
+          level_2_complete: boolean | null
+          level_3_complete: boolean | null
+          level_4_complete: boolean | null
+          manufacture_level_1: boolean | null
+          manufacture_level_2: boolean | null
+          manufacture_level_3: boolean | null
+          manufacture_level_4: boolean | null
           manufacture_progress: number | null
           name: string
           parent_id: string | null
@@ -67,6 +79,10 @@ export type Database = {
           project_id: string
           start_date: string | null
           team_id: string | null
+          test_level_1: boolean | null
+          test_level_2: boolean | null
+          test_level_3: boolean | null
+          test_level_4: boolean | null
           test_progress: number | null
           updated_at: string
         }
@@ -74,10 +90,22 @@ export type Database = {
           assignee?: string | null
           created_at?: string
           description?: string | null
+          design_level_1?: boolean | null
+          design_level_2?: boolean | null
+          design_level_3?: boolean | null
+          design_level_4?: boolean | null
           design_progress?: number | null
           end_date?: string | null
           id?: string
           is_milestone?: boolean
+          level_1_complete?: boolean | null
+          level_2_complete?: boolean | null
+          level_3_complete?: boolean | null
+          level_4_complete?: boolean | null
+          manufacture_level_1?: boolean | null
+          manufacture_level_2?: boolean | null
+          manufacture_level_3?: boolean | null
+          manufacture_level_4?: boolean | null
           manufacture_progress?: number | null
           name: string
           parent_id?: string | null
@@ -87,6 +115,10 @@ export type Database = {
           project_id: string
           start_date?: string | null
           team_id?: string | null
+          test_level_1?: boolean | null
+          test_level_2?: boolean | null
+          test_level_3?: boolean | null
+          test_level_4?: boolean | null
           test_progress?: number | null
           updated_at?: string
         }
@@ -94,10 +126,22 @@ export type Database = {
           assignee?: string | null
           created_at?: string
           description?: string | null
+          design_level_1?: boolean | null
+          design_level_2?: boolean | null
+          design_level_3?: boolean | null
+          design_level_4?: boolean | null
           design_progress?: number | null
           end_date?: string | null
           id?: string
           is_milestone?: boolean
+          level_1_complete?: boolean | null
+          level_2_complete?: boolean | null
+          level_3_complete?: boolean | null
+          level_4_complete?: boolean | null
+          manufacture_level_1?: boolean | null
+          manufacture_level_2?: boolean | null
+          manufacture_level_3?: boolean | null
+          manufacture_level_4?: boolean | null
           manufacture_progress?: number | null
           name?: string
           parent_id?: string | null
@@ -107,6 +151,10 @@ export type Database = {
           project_id?: string
           start_date?: string | null
           team_id?: string | null
+          test_level_1?: boolean | null
+          test_level_2?: boolean | null
+          test_level_3?: boolean | null
+          test_level_4?: boolean | null
           test_progress?: number | null
           updated_at?: string
         }
