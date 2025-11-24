@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, Link } from "react-router-dom";
 import { useAuth } from "@/contexts/AuthContext";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -9,7 +9,7 @@ import { toast } from "@/hooks/use-toast";
 import { Lock } from "lucide-react";
 
 const Login = () => {
-  const [username, setUsername] = useState("");
+  const [empId, setEmpId] = useState("");
   const [pin, setPin] = useState("");
   const [isLoading, setIsLoading] = useState(false);
   const { login } = useAuth();
@@ -18,10 +18,10 @@ const Login = () => {
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
     
-    if (!username || !pin) {
+    if (!empId || !pin) {
       toast({
         title: "Error",
-        description: "Please enter both username and PIN",
+        description: "Please enter both employee ID and PIN",
         variant: "destructive",
       });
       return;
@@ -37,7 +37,7 @@ const Login = () => {
     }
 
     setIsLoading(true);
-    const result = await login(username, pin);
+    const result = await login(empId, pin);
     setIsLoading(false);
 
     if (result.success) {
@@ -72,13 +72,13 @@ const Login = () => {
         <CardContent>
           <form onSubmit={handleLogin} className="space-y-4">
             <div className="space-y-2">
-              <Label htmlFor="username">Username</Label>
+              <Label htmlFor="empId">Employee ID</Label>
               <Input
-                id="username"
+                id="empId"
                 type="text"
-                placeholder="Enter username"
-                value={username}
-                onChange={(e) => setUsername(e.target.value)}
+                placeholder="Enter employee ID"
+                value={empId}
+                onChange={(e) => setEmpId(e.target.value)}
                 disabled={isLoading}
               />
             </div>
@@ -97,6 +97,12 @@ const Login = () => {
             <Button type="submit" className="w-full" disabled={isLoading}>
               {isLoading ? "Logging in..." : "Login"}
             </Button>
+            <div className="text-center text-sm">
+              <span className="text-muted-foreground">Don't have an account? </span>
+              <Link to="/signup" className="text-primary hover:underline">
+                Sign up
+              </Link>
+            </div>
           </form>
         </CardContent>
       </Card>

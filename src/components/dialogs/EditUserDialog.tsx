@@ -27,24 +27,23 @@ interface EditUserDialogProps {
 
 export const EditUserDialog = ({ user, open, onOpenChange }: EditUserDialogProps) => {
   const queryClient = useQueryClient();
-  const [username, setUsername] = useState(user.username);
+  const [empId, setEmpId] = useState(user.emp_id);
   const [pin, setPin] = useState("");
   const [fullName, setFullName] = useState(user.full_name || "");
-  const [role, setRole] = useState<"admin" | "user">(user.role);
+  const [role, setRole] = useState<"admin" | "user">(user.user_roles?.[0]?.role || "user");
 
   useEffect(() => {
-    setUsername(user.username);
+    setEmpId(user.emp_id);
     setFullName(user.full_name || "");
-    setRole(user.role);
+    setRole(user.user_roles?.[0]?.role || "user");
     setPin("");
   }, [user]);
 
   const updateMutation = useMutation({
     mutationFn: async () => {
       const updates: any = {
-        username,
+        emp_id: empId,
         full_name: fullName || null,
-        role,
       };
 
       if (pin) {
@@ -54,15 +53,25 @@ export const EditUserDialog = ({ user, open, onOpenChange }: EditUserDialogProps
         updates.pin = pin;
       }
 
-      const { error } = await supabase
+      // Update user info
+      const { error: userError } = await supabase
         .from("users")
         .update(updates)
         .eq("id", user.id);
-      if (error) throw error;
+      if (userError) throw userError;
+
+      // Update role in user_roles table
+      const { error: roleError } = await supabase
+        .from("user_roles")
+        .upsert({
+          user_id: user.id,
+          role: role,
+        });
+      if (roleError) throw roleError;
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["users"] });
-      toast({ title: "User updated successfully" });
+      toast({ title: "Employee updated successfully" });
       onOpenChange(false);
     },
     onError: (error: any) => {
@@ -82,12 +91,12 @@ export const EditUserDialog = ({ user, open, onOpenChange }: EditUserDialogProps
         </DialogHeader>
         <div className="space-y-4">
           <div className="space-y-2">
-            <Label htmlFor="username">Username</Label>
+            <Label htmlFor="empId">Employee ID</Label>
             <Input
-              id="username"
-              value={username}
-              onChange={(e) => setUsername(e.target.value)}
-              placeholder="Enter username"
+              id="empId"
+              value={empId}
+              onChange={(e) => setEmpId(e.target.value)}
+              placeholder="Enter employee ID"
             />
           </div>
           <div className="space-y-2">
@@ -127,7 +136,7 @@ export const EditUserDialog = ({ user, open, onOpenChange }: EditUserDialogProps
             disabled={updateMutation.isPending}
             className="w-full"
           >
-            Update User
+            Update Employee
           </Button>
         </div>
       </DialogContent>
