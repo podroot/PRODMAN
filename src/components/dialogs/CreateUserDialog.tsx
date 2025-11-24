@@ -26,44 +26,36 @@ interface CreateUserDialogProps {
 
 export const CreateUserDialog = ({ open, onOpenChange }: CreateUserDialogProps) => {
   const queryClient = useQueryClient();
-  const [empId, setEmpId] = useState("");
+  const [username, setUsername] = useState("");
+  const [pin, setPin] = useState("");
   const [fullName, setFullName] = useState("");
+  const [role, setRole] = useState<"admin" | "user">("user");
 
   const createMutation = useMutation({
     mutationFn: async () => {
-      if (!empId) {
-        throw new Error("Employee ID is required");
+      if (!username || !pin) {
+        throw new Error("Username and PIN are required");
+      }
+      if (pin.length !== 4 || !/^\d+$/.test(pin)) {
+        throw new Error("PIN must be exactly 4 digits");
       }
 
-      // Insert user without PIN or password - they will set these during signup
-      const { data: userData, error: userError } = await supabase
-        .from("users")
-        .insert({
-          emp_id: empId,
-          full_name: fullName || null,
-          pin: "0000", // Temporary PIN, will be set during signup
-        } as any)
-        .select()
-        .single();
-      
-      if (userError) throw userError;
-
-      // Insert default role as 'user'
-      const { error: roleError } = await supabase
-        .from("user_roles")
-        .insert({
-          user_id: userData.id,
-          role: "user",
-        });
-      
-      if (roleError) throw roleError;
+      const { error } = await supabase.from("users").insert({
+        username,
+        pin,
+        full_name: fullName || null,
+        role,
+      });
+      if (error) throw error;
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["users"] });
-      toast({ title: "Employee added successfully. They can now sign up." });
+      toast({ title: "User created successfully" });
       onOpenChange(false);
-      setEmpId("");
+      setUsername("");
+      setPin("");
       setFullName("");
+      setRole("user");
     },
     onError: (error: any) => {
       toast({
@@ -82,12 +74,23 @@ export const CreateUserDialog = ({ open, onOpenChange }: CreateUserDialogProps) 
         </DialogHeader>
         <div className="space-y-4">
           <div className="space-y-2">
-            <Label htmlFor="empId">Employee ID</Label>
+            <Label htmlFor="username">Username</Label>
             <Input
-              id="empId"
-              value={empId}
-              onChange={(e) => setEmpId(e.target.value)}
-              placeholder="Enter employee ID"
+              id="username"
+              value={username}
+              onChange={(e) => setUsername(e.target.value)}
+              placeholder="Enter username"
+            />
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="pin">4-Digit PIN</Label>
+            <Input
+              id="pin"
+              type="password"
+              value={pin}
+              onChange={(e) => setPin(e.target.value)}
+              maxLength={4}
+              placeholder="Enter 4-digit PIN"
             />
           </div>
           <div className="space-y-2">
@@ -99,15 +102,24 @@ export const CreateUserDialog = ({ open, onOpenChange }: CreateUserDialogProps) 
               placeholder="Enter full name"
             />
           </div>
-          <p className="text-sm text-muted-foreground">
-            Employee will set their own PIN and password during signup.
-          </p>
+          <div className="space-y-2">
+            <Label htmlFor="role">Role</Label>
+            <Select value={role} onValueChange={(value: any) => setRole(value)}>
+              <SelectTrigger>
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="user">User</SelectItem>
+                <SelectItem value="admin">Admin</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
           <Button
             onClick={() => createMutation.mutate()}
             disabled={createMutation.isPending}
             className="w-full"
           >
-            Add Employee
+            Create User
           </Button>
         </div>
       </DialogContent>

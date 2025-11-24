@@ -203,43 +203,11 @@ export type Database = {
         }
         Relationships: []
       }
-      user_roles: {
-        Row: {
-          created_at: string | null
-          id: string
-          role: Database["public"]["Enums"]["app_role"]
-          user_id: string
-        }
-        Insert: {
-          created_at?: string | null
-          id?: string
-          role: Database["public"]["Enums"]["app_role"]
-          user_id: string
-        }
-        Update: {
-          created_at?: string | null
-          id?: string
-          role?: Database["public"]["Enums"]["app_role"]
-          user_id?: string
-        }
-        Relationships: [
-          {
-            foreignKeyName: "user_roles_user_id_fkey"
-            columns: ["user_id"]
-            isOneToOne: false
-            referencedRelation: "users"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
       users: {
         Row: {
           created_at: string | null
-          emp_id: string
           full_name: string | null
           id: string
-          password: string | null
-          password_changed_at: string | null
           pin: string
           role: Database["public"]["Enums"]["app_role"]
           updated_at: string | null
@@ -247,11 +215,8 @@ export type Database = {
         }
         Insert: {
           created_at?: string | null
-          emp_id: string
           full_name?: string | null
           id?: string
-          password?: string | null
-          password_changed_at?: string | null
           pin: string
           role?: Database["public"]["Enums"]["app_role"]
           updated_at?: string | null
@@ -259,11 +224,8 @@ export type Database = {
         }
         Update: {
           created_at?: string | null
-          emp_id?: string
           full_name?: string | null
           id?: string
-          password?: string | null
-          password_changed_at?: string | null
           pin?: string
           role?: Database["public"]["Enums"]["app_role"]
           updated_at?: string | null
@@ -277,13 +239,6 @@ export type Database = {
     }
     Functions: {
       calculate_task_progress: { Args: { task_id: string }; Returns: number }
-      has_role: {
-        Args: {
-          _role: Database["public"]["Enums"]["app_role"]
-          _user_id: string
-        }
-        Returns: boolean
-      }
     }
     Enums: {
       app_role: "admin" | "user"
