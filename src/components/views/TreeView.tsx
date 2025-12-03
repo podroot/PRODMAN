@@ -1,9 +1,12 @@
+import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { Card, CardContent } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
 import { Badge } from "@/components/ui/badge";
-import { Diamond, User } from "lucide-react";
+import { Diamond, User, Pencil } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { EditTaskDialog } from "../dialogs/EditTaskDialog";
 
 interface TreeViewProps {
   projectId: string;
@@ -17,10 +20,17 @@ interface Task {
   progress: number;
   is_milestone: boolean;
   parent_id: string | null;
+  start_date: string | null;
+  end_date: string | null;
+  team_id: string | null;
+  project_id: string;
+  position: number;
   children?: Task[];
 }
 
 export const TreeView = ({ projectId }: TreeViewProps) => {
+  const [editingTask, setEditingTask] = useState<Task | null>(null);
+
   const { data: tasks = [], isLoading } = useQuery({
     queryKey: ["tasks", projectId],
     queryFn: async () => {
@@ -75,7 +85,10 @@ export const TreeView = ({ projectId }: TreeViewProps) => {
           className="mb-4"
           style={{ marginLeft: `${level * 3}rem` }}
         >
-          <Card className="hover:shadow-md transition-shadow">
+          <Card 
+            className="hover:shadow-md transition-shadow cursor-pointer group"
+            onClick={() => setEditingTask(task)}
+          >
             <CardContent className="p-4">
               <div className="flex items-start gap-3">
                 {task.is_milestone && (
@@ -85,12 +98,25 @@ export const TreeView = ({ projectId }: TreeViewProps) => {
                 <div className="flex-1 space-y-2">
                   <div className="flex items-center justify-between">
                     <h4 className="font-semibold">{task.name}</h4>
-                    {task.assignee && (
-                      <Badge variant="outline" className="gap-1">
-                        <User className="h-3 w-3" />
-                        {task.assignee}
-                      </Badge>
-                    )}
+                    <div className="flex items-center gap-2">
+                      {task.assignee && (
+                        <Badge variant="outline" className="gap-1">
+                          <User className="h-3 w-3" />
+                          {task.assignee}
+                        </Badge>
+                      )}
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        className="h-7 w-7 p-0 opacity-0 group-hover:opacity-100 transition-opacity"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setEditingTask(task);
+                        }}
+                      >
+                        <Pencil className="h-3 w-3" />
+                      </Button>
+                    </div>
                   </div>
                   
                   {task.description && (
@@ -133,6 +159,7 @@ export const TreeView = ({ projectId }: TreeViewProps) => {
   return (
     <div className="space-y-4">
       <h2 className="text-xl font-semibold">Hierarchy Tree</h2>
+      <p className="text-sm text-muted-foreground">Click on any task card to edit it.</p>
       
       <div className="space-y-4">
         {tasks.length === 0 ? (
@@ -143,6 +170,15 @@ export const TreeView = ({ projectId }: TreeViewProps) => {
           tasks.map(task => renderTree(task))
         )}
       </div>
+
+      {editingTask && (
+        <EditTaskDialog
+          task={editingTask}
+          open={!!editingTask}
+          onOpenChange={(open) => !open && setEditingTask(null)}
+          projectId={projectId}
+        />
+      )}
     </div>
   );
 };
