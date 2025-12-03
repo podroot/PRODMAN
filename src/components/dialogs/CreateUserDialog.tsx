@@ -27,14 +27,15 @@ interface CreateUserDialogProps {
 export const CreateUserDialog = ({ open, onOpenChange }: CreateUserDialogProps) => {
   const queryClient = useQueryClient();
   const [username, setUsername] = useState("");
+  const [empId, setEmpId] = useState("");
   const [pin, setPin] = useState("");
   const [fullName, setFullName] = useState("");
   const [role, setRole] = useState<"admin" | "user">("user");
 
   const createMutation = useMutation({
     mutationFn: async () => {
-      if (!username || !pin) {
-        throw new Error("Username and PIN are required");
+      if (!username || !pin || !empId) {
+        throw new Error("Username, Employee ID, and PIN are required");
       }
       if (pin.length !== 4 || !/^\d+$/.test(pin)) {
         throw new Error("PIN must be exactly 4 digits");
@@ -42,6 +43,7 @@ export const CreateUserDialog = ({ open, onOpenChange }: CreateUserDialogProps) 
 
       const { error } = await supabase.from("users").insert({
         username,
+        emp_id: empId,
         pin,
         full_name: fullName || null,
         role,
@@ -53,6 +55,7 @@ export const CreateUserDialog = ({ open, onOpenChange }: CreateUserDialogProps) 
       toast({ title: "User created successfully" });
       onOpenChange(false);
       setUsername("");
+      setEmpId("");
       setPin("");
       setFullName("");
       setRole("user");
@@ -80,6 +83,15 @@ export const CreateUserDialog = ({ open, onOpenChange }: CreateUserDialogProps) 
               value={username}
               onChange={(e) => setUsername(e.target.value)}
               placeholder="Enter username"
+            />
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="empId">Employee ID</Label>
+            <Input
+              id="empId"
+              value={empId}
+              onChange={(e) => setEmpId(e.target.value)}
+              placeholder="Enter employee ID"
             />
           </div>
           <div className="space-y-2">
