@@ -1,13 +1,14 @@
 import { useState } from "react";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Button } from "@/components/ui/button";
-import { Plus, LayoutList, Kanban, BarChart3, Network, Users, LogOut, Shield, Download, Upload } from "lucide-react";
+import { Plus, LayoutList, Kanban, BarChart3, Network, Users, LogOut, Shield, Download, Upload, FileSpreadsheet } from "lucide-react";
 import { ListView } from "@/components/views/ListView";
 import { KanbanView } from "@/components/views/KanbanView";
 import { GanttView } from "@/components/views/GanttView";
 import { TreeView } from "@/components/views/TreeView";
 import { ProjectSelector } from "@/components/ProjectSelector";
 import { CreateProjectDialog } from "@/components/dialogs/CreateProjectDialog";
+import { ExportDialog } from "@/components/ExportDialog";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/integrations/supabase/client";
@@ -16,43 +17,16 @@ import { toast } from "@/hooks/use-toast";
 const Dashboard = () => {
   const [selectedProjectId, setSelectedProjectId] = useState<string | null>(null);
   const [isCreateProjectOpen, setIsCreateProjectOpen] = useState(false);
+  const [isExportDialogOpen, setIsExportDialogOpen] = useState(false);
   const { user, logout } = useAuth();
   const navigate = useNavigate();
 
-  const handleExport = async () => {
+  const handleExportClick = () => {
     if (!selectedProjectId) {
       toast({ title: "Please select a project first", variant: "destructive" });
       return;
     }
-
-    try {
-      const { data: project } = await supabase
-        .from("projects")
-        .select("*")
-        .eq("id", selectedProjectId)
-        .single();
-
-      const { data: tasks } = await supabase
-        .from("tasks")
-        .select("*")
-        .eq("project_id", selectedProjectId);
-
-      const exportData = {
-        project,
-        tasks,
-        exportedAt: new Date().toISOString(),
-      };
-
-      const blob = new Blob([JSON.stringify(exportData, null, 2)], { type: "application/json" });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = `${project?.name || "project"}-export.json`;
-      a.click();
-      toast({ title: "Project exported successfully" });
-    } catch (error) {
-      toast({ title: "Export failed", variant: "destructive" });
-    }
+    setIsExportDialogOpen(true);
   };
 
   const handleImport = () => {
@@ -145,10 +119,10 @@ const Dashboard = () => {
               </Button>
               <Button 
                 variant="outline"
-                onClick={handleExport}
+                onClick={handleExportClick}
                 className="gap-2"
               >
-                <Download className="h-4 w-4" />
+                <FileSpreadsheet className="h-4 w-4" />
                 Export
               </Button>
               <Button 
@@ -242,6 +216,14 @@ const Dashboard = () => {
           setIsCreateProjectOpen(false);
         }}
       />
+
+      {selectedProjectId && (
+        <ExportDialog
+          open={isExportDialogOpen}
+          onOpenChange={setIsExportDialogOpen}
+          projectId={selectedProjectId}
+        />
+      )}
     </div>
   );
 };

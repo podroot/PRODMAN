@@ -54,14 +54,31 @@ export type Database = {
           assignee: string | null
           created_at: string
           description: string | null
+          design_cad_drawings: boolean | null
+          design_cad_drawings_assignee: string | null
+          design_cad_model: boolean | null
+          design_cad_model_assignee: string | null
+          design_defs: boolean | null
+          design_defs_assignee: string | null
+          design_drn: boolean | null
+          design_drn_assignee: string | null
           design_level_1: boolean | null
           design_level_2: boolean | null
           design_level_3: boolean | null
           design_level_4: boolean | null
           design_progress: number | null
+          design_requirements: boolean | null
+          design_requirements_assignee: string | null
+          design_test_defs: boolean | null
+          design_test_defs_assignee: string | null
+          design_test_model: boolean | null
+          design_test_model_assignee: string | null
+          drawing_number: string | null
           end_date: string | null
           id: string
+          inventory: string | null
           is_milestone: boolean
+          item_number: string | null
           level_1_complete: boolean | null
           level_2_complete: boolean | null
           level_3_complete: boolean | null
@@ -71,33 +88,64 @@ export type Database = {
           manufacture_level_3: boolean | null
           manufacture_level_4: boolean | null
           manufacture_progress: number | null
+          material: string | null
           name: string
           parent_id: string | null
+          part_number: string | null
           parts_bom: Json | null
           position: number
           progress: number
           project_id: string
           start_date: string | null
           team_id: string | null
+          test_data: string | null
+          test_final_qualification: boolean | null
+          test_final_qualification_assignee: string | null
           test_level_1: boolean | null
           test_level_2: boolean | null
           test_level_3: boolean | null
           test_level_4: boolean | null
+          test_planning: boolean | null
+          test_planning_assignee: string | null
           test_progress: number | null
+          test_qualification: boolean | null
+          test_qualification_assignee: string | null
+          test_setup: boolean | null
+          test_setup_assignee: string | null
+          test_tda_report: boolean | null
+          test_tda_report_assignee: string | null
           updated_at: string
+          vendor_name: string | null
         }
         Insert: {
           assignee?: string | null
           created_at?: string
           description?: string | null
+          design_cad_drawings?: boolean | null
+          design_cad_drawings_assignee?: string | null
+          design_cad_model?: boolean | null
+          design_cad_model_assignee?: string | null
+          design_defs?: boolean | null
+          design_defs_assignee?: string | null
+          design_drn?: boolean | null
+          design_drn_assignee?: string | null
           design_level_1?: boolean | null
           design_level_2?: boolean | null
           design_level_3?: boolean | null
           design_level_4?: boolean | null
           design_progress?: number | null
+          design_requirements?: boolean | null
+          design_requirements_assignee?: string | null
+          design_test_defs?: boolean | null
+          design_test_defs_assignee?: string | null
+          design_test_model?: boolean | null
+          design_test_model_assignee?: string | null
+          drawing_number?: string | null
           end_date?: string | null
           id?: string
+          inventory?: string | null
           is_milestone?: boolean
+          item_number?: string | null
           level_1_complete?: boolean | null
           level_2_complete?: boolean | null
           level_3_complete?: boolean | null
@@ -107,33 +155,64 @@ export type Database = {
           manufacture_level_3?: boolean | null
           manufacture_level_4?: boolean | null
           manufacture_progress?: number | null
+          material?: string | null
           name: string
           parent_id?: string | null
+          part_number?: string | null
           parts_bom?: Json | null
           position?: number
           progress?: number
           project_id: string
           start_date?: string | null
           team_id?: string | null
+          test_data?: string | null
+          test_final_qualification?: boolean | null
+          test_final_qualification_assignee?: string | null
           test_level_1?: boolean | null
           test_level_2?: boolean | null
           test_level_3?: boolean | null
           test_level_4?: boolean | null
+          test_planning?: boolean | null
+          test_planning_assignee?: string | null
           test_progress?: number | null
+          test_qualification?: boolean | null
+          test_qualification_assignee?: string | null
+          test_setup?: boolean | null
+          test_setup_assignee?: string | null
+          test_tda_report?: boolean | null
+          test_tda_report_assignee?: string | null
           updated_at?: string
+          vendor_name?: string | null
         }
         Update: {
           assignee?: string | null
           created_at?: string
           description?: string | null
+          design_cad_drawings?: boolean | null
+          design_cad_drawings_assignee?: string | null
+          design_cad_model?: boolean | null
+          design_cad_model_assignee?: string | null
+          design_defs?: boolean | null
+          design_defs_assignee?: string | null
+          design_drn?: boolean | null
+          design_drn_assignee?: string | null
           design_level_1?: boolean | null
           design_level_2?: boolean | null
           design_level_3?: boolean | null
           design_level_4?: boolean | null
           design_progress?: number | null
+          design_requirements?: boolean | null
+          design_requirements_assignee?: string | null
+          design_test_defs?: boolean | null
+          design_test_defs_assignee?: string | null
+          design_test_model?: boolean | null
+          design_test_model_assignee?: string | null
+          drawing_number?: string | null
           end_date?: string | null
           id?: string
+          inventory?: string | null
           is_milestone?: boolean
+          item_number?: string | null
           level_1_complete?: boolean | null
           level_2_complete?: boolean | null
           level_3_complete?: boolean | null
@@ -143,20 +222,34 @@ export type Database = {
           manufacture_level_3?: boolean | null
           manufacture_level_4?: boolean | null
           manufacture_progress?: number | null
+          material?: string | null
           name?: string
           parent_id?: string | null
+          part_number?: string | null
           parts_bom?: Json | null
           position?: number
           progress?: number
           project_id?: string
           start_date?: string | null
           team_id?: string | null
+          test_data?: string | null
+          test_final_qualification?: boolean | null
+          test_final_qualification_assignee?: string | null
           test_level_1?: boolean | null
           test_level_2?: boolean | null
           test_level_3?: boolean | null
           test_level_4?: boolean | null
+          test_planning?: boolean | null
+          test_planning_assignee?: string | null
           test_progress?: number | null
+          test_qualification?: boolean | null
+          test_qualification_assignee?: string | null
+          test_setup?: boolean | null
+          test_setup_assignee?: string | null
+          test_tda_report?: boolean | null
+          test_tda_report_assignee?: string | null
           updated_at?: string
+          vendor_name?: string | null
         }
         Relationships: [
           {

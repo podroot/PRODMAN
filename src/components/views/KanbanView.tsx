@@ -4,7 +4,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Progress } from "@/components/ui/progress";
-import { User, Calendar, Diamond, GripVertical } from "lucide-react";
+import { User, Calendar, Diamond, GripVertical, Paintbrush, Factory, FlaskConical } from "lucide-react";
 import { format } from "date-fns";
 import { EditTaskDialog } from "../dialogs/EditTaskDialog";
 import {
@@ -26,6 +26,12 @@ import {
 } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import { toast } from "sonner";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
+} from "@/components/ui/tooltip";
 
 interface KanbanViewProps {
   projectId: string;
@@ -37,6 +43,9 @@ interface Task {
   description: string | null;
   assignee: string | null;
   progress: number;
+  design_progress?: number;
+  manufacture_progress?: number;
+  test_progress?: number;
   start_date: string | null;
   end_date: string | null;
   is_milestone: boolean;
@@ -53,6 +62,54 @@ const stages = [
   { id: "almost-done", label: "Almost Done", progressRange: [80, 99], targetProgress: 90 },
   { id: "completed", label: "Completed", progressRange: [100, 100], targetProgress: 100 },
 ];
+
+const DMTMiniProgress = ({ task }: { task: Task }) => (
+  <TooltipProvider>
+    <div className="flex items-center gap-1 mt-2">
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <div className="flex-1 h-1.5 bg-design/20 rounded-full overflow-hidden">
+            <div 
+              className="h-full bg-design transition-all" 
+              style={{ width: `${task.design_progress || 0}%` }} 
+            />
+          </div>
+        </TooltipTrigger>
+        <TooltipContent className="flex items-center gap-1">
+          <Paintbrush className="h-3 w-3" /> Design: {task.design_progress || 0}%
+        </TooltipContent>
+      </Tooltip>
+      
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <div className="flex-1 h-1.5 bg-manufacture/20 rounded-full overflow-hidden">
+            <div 
+              className="h-full bg-manufacture transition-all" 
+              style={{ width: `${task.manufacture_progress || 0}%` }} 
+            />
+          </div>
+        </TooltipTrigger>
+        <TooltipContent className="flex items-center gap-1">
+          <Factory className="h-3 w-3" /> Manufacture: {task.manufacture_progress || 0}%
+        </TooltipContent>
+      </Tooltip>
+      
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <div className="flex-1 h-1.5 bg-test/20 rounded-full overflow-hidden">
+            <div 
+              className="h-full bg-test transition-all" 
+              style={{ width: `${task.test_progress || 0}%` }} 
+            />
+          </div>
+        </TooltipTrigger>
+        <TooltipContent className="flex items-center gap-1">
+          <FlaskConical className="h-3 w-3" /> Test: {task.test_progress || 0}%
+        </TooltipContent>
+      </Tooltip>
+    </div>
+  </TooltipProvider>
+);
 
 const TaskCard = ({ task, onClick }: { task: Task; onClick: () => void }) => {
   const {
@@ -104,6 +161,8 @@ const TaskCard = ({ task, onClick }: { task: Task; onClick: () => void }) => {
           <Progress value={task.progress} className="h-1.5 flex-1" />
           <span className="text-xs font-medium">{task.progress}%</span>
         </div>
+
+        <DMTMiniProgress task={task} />
 
         <div className="flex items-center justify-between text-xs text-muted-foreground">
           {task.assignee && (

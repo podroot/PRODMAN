@@ -4,9 +4,15 @@ import { supabase } from "@/integrations/supabase/client";
 import { Card, CardContent } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
 import { Badge } from "@/components/ui/badge";
-import { Diamond, User, Pencil } from "lucide-react";
+import { Diamond, User, Pencil, Paintbrush, Factory, FlaskConical } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { EditTaskDialog } from "../dialogs/EditTaskDialog";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
+} from "@/components/ui/tooltip";
 
 interface TreeViewProps {
   projectId: string;
@@ -18,6 +24,9 @@ interface Task {
   description: string | null;
   assignee: string | null;
   progress: number;
+  design_progress?: number;
+  manufacture_progress?: number;
+  test_progress?: number;
   is_milestone: boolean;
   parent_id: string | null;
   start_date: string | null;
@@ -68,6 +77,60 @@ export const TreeView = ({ projectId }: TreeViewProps) => {
     return rootTasks;
   };
 
+  const DMTProgressBars = ({ task }: { task: Task }) => (
+    <TooltipProvider>
+      <div className="grid grid-cols-3 gap-2 mt-3">
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <div className="space-y-1">
+              <div className="flex items-center gap-1 text-xs text-design">
+                <Paintbrush className="h-3 w-3" />
+                <span>{task.design_progress || 0}%</span>
+              </div>
+              <Progress 
+                value={task.design_progress || 0} 
+                className="h-1.5 bg-design/20 [&>div]:bg-design" 
+              />
+            </div>
+          </TooltipTrigger>
+          <TooltipContent>Design Progress</TooltipContent>
+        </Tooltip>
+        
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <div className="space-y-1">
+              <div className="flex items-center gap-1 text-xs text-manufacture">
+                <Factory className="h-3 w-3" />
+                <span>{task.manufacture_progress || 0}%</span>
+              </div>
+              <Progress 
+                value={task.manufacture_progress || 0} 
+                className="h-1.5 bg-manufacture/20 [&>div]:bg-manufacture" 
+              />
+            </div>
+          </TooltipTrigger>
+          <TooltipContent>Manufacture Progress</TooltipContent>
+        </Tooltip>
+        
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <div className="space-y-1">
+              <div className="flex items-center gap-1 text-xs text-test">
+                <FlaskConical className="h-3 w-3" />
+                <span>{task.test_progress || 0}%</span>
+              </div>
+              <Progress 
+                value={task.test_progress || 0} 
+                className="h-1.5 bg-test/20 [&>div]:bg-test" 
+              />
+            </div>
+          </TooltipTrigger>
+          <TooltipContent>Test Progress</TooltipContent>
+        </Tooltip>
+      </div>
+    </TooltipProvider>
+  );
+
   const renderTree = (task: Task, level: number = 0) => {
     const hasChildren = task.children && task.children.length > 0;
     
@@ -86,7 +149,7 @@ export const TreeView = ({ projectId }: TreeViewProps) => {
           style={{ marginLeft: `${level * 3}rem` }}
         >
           <Card 
-            className="hover:shadow-md transition-shadow cursor-pointer group"
+            className="hover:shadow-md transition-shadow cursor-pointer group border-l-4 border-l-primary"
             onClick={() => setEditingTask(task)}
           >
             <CardContent className="p-4">
@@ -128,8 +191,10 @@ export const TreeView = ({ projectId }: TreeViewProps) => {
                     <span className="text-sm font-medium">{task.progress}%</span>
                   </div>
 
+                  <DMTProgressBars task={task} />
+
                   {hasChildren && (
-                    <div className="text-xs text-muted-foreground">
+                    <div className="text-xs text-muted-foreground mt-2">
                       {task.children!.length} subtask{task.children!.length !== 1 ? 's' : ''}
                     </div>
                   )}

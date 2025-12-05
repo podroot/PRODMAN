@@ -4,7 +4,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
 import { Badge } from "@/components/ui/badge";
-import { Plus, ChevronRight, ChevronDown, MoreHorizontal, Calendar, User, Diamond } from "lucide-react";
+import { Plus, ChevronRight, ChevronDown, MoreHorizontal, Calendar, User, Diamond, Paintbrush, Factory, FlaskConical } from "lucide-react";
 import { CreateTaskDialog } from "../dialogs/CreateTaskDialog";
 import { EditTaskDialog } from "../dialogs/EditTaskDialog";
 import { format } from "date-fns";
@@ -14,6 +14,12 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
+} from "@/components/ui/tooltip";
 import { toast } from "sonner";
 
 interface ListViewProps {
@@ -26,6 +32,9 @@ interface Task {
   description: string | null;
   assignee: string | null;
   progress: number;
+  design_progress?: number;
+  manufacture_progress?: number;
+  test_progress?: number;
   start_date: string | null;
   end_date: string | null;
   team_id: string | null;
@@ -103,6 +112,42 @@ export const ListView = ({ projectId }: ListViewProps) => {
     setExpandedTasks(newExpanded);
   };
 
+  const DMTProgress = ({ task }: { task: Task }) => (
+    <TooltipProvider>
+      <div className="flex items-center gap-1">
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <div className="flex items-center gap-1 px-2 py-0.5 rounded bg-design/10">
+              <Paintbrush className="h-3 w-3 text-design" />
+              <span className="text-xs font-medium text-design">{task.design_progress || 0}%</span>
+            </div>
+          </TooltipTrigger>
+          <TooltipContent>Design Progress</TooltipContent>
+        </Tooltip>
+        
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <div className="flex items-center gap-1 px-2 py-0.5 rounded bg-manufacture/10">
+              <Factory className="h-3 w-3 text-manufacture" />
+              <span className="text-xs font-medium text-manufacture">{task.manufacture_progress || 0}%</span>
+            </div>
+          </TooltipTrigger>
+          <TooltipContent>Manufacture Progress</TooltipContent>
+        </Tooltip>
+        
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <div className="flex items-center gap-1 px-2 py-0.5 rounded bg-test/10">
+              <FlaskConical className="h-3 w-3 text-test" />
+              <span className="text-xs font-medium text-test">{task.test_progress || 0}%</span>
+            </div>
+          </TooltipTrigger>
+          <TooltipContent>Test Progress</TooltipContent>
+        </Tooltip>
+      </div>
+    </TooltipProvider>
+  );
+
   const renderTask = (task: Task, level: number = 0) => {
     const hasChildren = task.children && task.children.length > 0;
     const isExpanded = expandedTasks.has(task.id);
@@ -110,25 +155,28 @@ export const ListView = ({ projectId }: ListViewProps) => {
     return (
       <div key={task.id}>
         <div
-          className="flex items-center gap-3 p-3 hover:bg-muted/50 transition-colors border-b group"
+          className="flex items-center gap-3 p-3 hover:bg-muted/50 transition-colors border-b group cursor-pointer"
           style={{ paddingLeft: `${level * 2 + 1}rem` }}
+          onClick={() => setEditingTask(task)}
         >
-          {hasChildren ? (
-            <Button
-              variant="ghost"
-              size="sm"
-              className="h-6 w-6 p-0"
-              onClick={() => toggleExpand(task.id)}
-            >
-              {isExpanded ? (
-                <ChevronDown className="h-4 w-4" />
-              ) : (
-                <ChevronRight className="h-4 w-4" />
-              )}
-            </Button>
-          ) : (
-            <div className="w-6" />
-          )}
+          <div onClick={(e) => e.stopPropagation()}>
+            {hasChildren ? (
+              <Button
+                variant="ghost"
+                size="sm"
+                className="h-6 w-6 p-0"
+                onClick={() => toggleExpand(task.id)}
+              >
+                {isExpanded ? (
+                  <ChevronDown className="h-4 w-4" />
+                ) : (
+                  <ChevronRight className="h-4 w-4" />
+                )}
+              </Button>
+            ) : (
+              <div className="w-6" />
+            )}
+          </div>
 
           {task.is_milestone && (
             <Diamond className="h-4 w-4 text-warning fill-warning" />
@@ -152,6 +200,8 @@ export const ListView = ({ projectId }: ListViewProps) => {
           </div>
 
           <div className="flex items-center gap-3">
+            <DMTProgress task={task} />
+
             {task.start_date && task.end_date && (
               <div className="flex items-center gap-1 text-sm text-muted-foreground">
                 <Calendar className="h-4 w-4" />
@@ -166,30 +216,32 @@ export const ListView = ({ projectId }: ListViewProps) => {
               <span className="text-sm font-medium w-12 text-right">{task.progress}%</span>
             </div>
 
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <Button variant="ghost" size="sm" className="h-8 w-8 p-0 opacity-0 group-hover:opacity-100">
-                  <MoreHorizontal className="h-4 w-4" />
-                </Button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end">
-                <DropdownMenuItem onClick={() => {
-                  setParentTaskId(task.id);
-                  setIsCreateDialogOpen(true);
-                }}>
-                  Add Subtask
-                </DropdownMenuItem>
-                <DropdownMenuItem onClick={() => setEditingTask(task)}>
-                  Edit
-                </DropdownMenuItem>
-                <DropdownMenuItem 
-                  onClick={() => deleteTask.mutate(task.id)}
-                  className="text-destructive"
-                >
-                  Delete
-                </DropdownMenuItem>
-              </DropdownMenuContent>
-            </DropdownMenu>
+            <div onClick={(e) => e.stopPropagation()}>
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button variant="ghost" size="sm" className="h-8 w-8 p-0 opacity-0 group-hover:opacity-100">
+                    <MoreHorizontal className="h-4 w-4" />
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end">
+                  <DropdownMenuItem onClick={() => {
+                    setParentTaskId(task.id);
+                    setIsCreateDialogOpen(true);
+                  }}>
+                    Add Subtask
+                  </DropdownMenuItem>
+                  <DropdownMenuItem onClick={() => setEditingTask(task)}>
+                    Edit
+                  </DropdownMenuItem>
+                  <DropdownMenuItem 
+                    onClick={() => deleteTask.mutate(task.id)}
+                    className="text-destructive"
+                  >
+                    Delete
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
+            </div>
           </div>
         </div>
 

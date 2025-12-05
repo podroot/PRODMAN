@@ -45,6 +45,14 @@ All colors MUST be HSL.
     --info: 205 85% 52%;
     --info-foreground: 0 0% 100%;
 
+    /* DMT Colors */
+    --design: 260 85% 55%;
+    --design-foreground: 0 0% 100%;
+    --manufacture: 175 70% 45%;
+    --manufacture-foreground: 0 0% 100%;
+    --test: 30 95% 55%;
+    --test-foreground: 0 0% 100%;
+
     --radius: 0.5rem;
 
     --sidebar-background: 0 0% 98%;
@@ -101,6 +109,14 @@ All colors MUST be HSL.
 
     --info: 205 85% 52%;
     --info-foreground: 0 0% 100%;
+
+    /* DMT Colors */
+    --design: 260 85% 60%;
+    --design-foreground: 0 0% 100%;
+    --manufacture: 175 70% 50%;
+    --manufacture-foreground: 0 0% 100%;
+    --test: 30 95% 60%;
+    --test-foreground: 0 0% 100%;
     --sidebar-background: 240 5.9% 10%;
     --sidebar-foreground: 240 4.8% 95.9%;
     --sidebar-primary: 224.3 76.3% 48%;
