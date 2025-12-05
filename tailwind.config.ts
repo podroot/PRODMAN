@@ -69,6 +69,18 @@ export default {
           DEFAULT: "hsl(var(--info))",
           foreground: "hsl(var(--info-foreground))",
         },
+        design: {
+          DEFAULT: "hsl(var(--design))",
+          foreground: "hsl(var(--design-foreground))",
+        },
+        manufacture: {
+          DEFAULT: "hsl(var(--manufacture))",
+          foreground: "hsl(var(--manufacture-foreground))",
+        },
+        test: {
+          DEFAULT: "hsl(var(--test))",
+          foreground: "hsl(var(--test-foreground))",
+        },
       },
       borderRadius: {
         lg: "var(--radius)",
