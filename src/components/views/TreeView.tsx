@@ -1,249 +1,109 @@
-import { useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+// src/views/TreeView.tsx
+import React, { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
-import { Card, CardContent } from "@/components/ui/card";
-import { Progress } from "@/components/ui/progress";
-import { Badge } from "@/components/ui/badge";
-import { Diamond, User, Pencil, Paintbrush, Factory, FlaskConical } from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { EditTaskDialog } from "../dialogs/EditTaskDialog";
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipProvider,
-  TooltipTrigger,
-} from "@/components/ui/tooltip";
+import EditTaskDialog from "@/components/dialogs/EditTaskDialog";
+import TaskDetailsPanel from "@/components/TaskDetailsPanel";
+import { MoreHorizontal } from "lucide-react";
 
-interface TreeViewProps {
-  projectId: string;
-}
+/**
+ * A simple hierarchical tree view rendering tasks grouped by parent_id.
+ * If your app has a different tree structure, adapt accordingly.
+ */
+export function TreeView({ projectId }: { projectId: string }) {
+  const [tasks, setTasks] = useState<any[]>([]);
+  const [tree, setTree] = useState<any[]>([]);
+  const [selectedTask, setSelectedTask] = useState<any | null>(null);
+  const [editTask, setEditTask] = useState<any | null>(null);
+  const [editOpen, setEditOpen] = useState(false);
 
-interface Task {
-  id: string;
-  name: string;
-  description: string | null;
-  assignee: string | null;
-  progress: number;
-  design_progress?: number;
-  manufacture_progress?: number;
-  test_progress?: number;
-  is_milestone: boolean;
-  parent_id: string | null;
-  start_date: string | null;
-  end_date: string | null;
-  team_id: string | null;
-  project_id: string;
-  position: number;
-  children?: Task[];
-}
+  useEffect(() => {
+    if (!projectId) return;
+    load();
+  }, [projectId]);
 
-export const TreeView = ({ projectId }: TreeViewProps) => {
-  const [editingTask, setEditingTask] = useState<Task | null>(null);
-
-  const { data: tasks = [], isLoading } = useQuery({
-    queryKey: ["tasks", projectId],
-    queryFn: async () => {
-      const { data, error } = await supabase
-        .from("tasks")
-        .select("*")
-        .eq("project_id", projectId)
-        .order("position");
-      
-      if (error) throw error;
-      return buildTaskTree(data);
-    },
-  });
-
-  const buildTaskTree = (flatTasks: any[]): Task[] => {
-    const taskMap = new Map<string, Task>();
-    const rootTasks: Task[] = [];
-
-    flatTasks.forEach(task => {
-      taskMap.set(task.id, { ...task, children: [] });
-    });
-
-    flatTasks.forEach(task => {
-      const taskNode = taskMap.get(task.id)!;
-      if (task.parent_id) {
-        const parent = taskMap.get(task.parent_id);
-        if (parent) {
-          parent.children!.push(taskNode);
-        }
-      } else {
-        rootTasks.push(taskNode);
-      }
-    });
-
-    return rootTasks;
+  const load = async () => {
+    const { data } = await supabase.from("tasks").select("*").eq("project_id", projectId);
+    if (!data) return;
+    setTasks(data);
+    buildTree(data);
   };
 
-  const DMTProgressBars = ({ task }: { task: Task }) => (
-    <TooltipProvider>
-      <div className="grid grid-cols-3 gap-2 mt-3">
-        <Tooltip>
-          <TooltipTrigger asChild>
-            <div className="space-y-1">
-              <div className="flex items-center gap-1 text-xs text-design">
-                <Paintbrush className="h-3 w-3" />
-                <span>{task.design_progress || 0}%</span>
-              </div>
-              <Progress 
-                value={task.design_progress || 0} 
-                className="h-1.5 bg-design/20 [&>div]:bg-design" 
-              />
-            </div>
-          </TooltipTrigger>
-          <TooltipContent>Design Progress</TooltipContent>
-        </Tooltip>
-        
-        <Tooltip>
-          <TooltipTrigger asChild>
-            <div className="space-y-1">
-              <div className="flex items-center gap-1 text-xs text-manufacture">
-                <Factory className="h-3 w-3" />
-                <span>{task.manufacture_progress || 0}%</span>
-              </div>
-              <Progress 
-                value={task.manufacture_progress || 0} 
-                className="h-1.5 bg-manufacture/20 [&>div]:bg-manufacture" 
-              />
-            </div>
-          </TooltipTrigger>
-          <TooltipContent>Manufacture Progress</TooltipContent>
-        </Tooltip>
-        
-        <Tooltip>
-          <TooltipTrigger asChild>
-            <div className="space-y-1">
-              <div className="flex items-center gap-1 text-xs text-test">
-                <FlaskConical className="h-3 w-3" />
-                <span>{task.test_progress || 0}%</span>
-              </div>
-              <Progress 
-                value={task.test_progress || 0} 
-                className="h-1.5 bg-test/20 [&>div]:bg-test" 
-              />
-            </div>
-          </TooltipTrigger>
-          <TooltipContent>Test Progress</TooltipContent>
-        </Tooltip>
-      </div>
-    </TooltipProvider>
-  );
+  const buildTree = (flat: any[]) => {
+    const map = new Map(flat.map((t) => [t.id, { ...t, children: [] }]));
+    const roots: any[] = [];
+    for (const item of map.values()) {
+      if (item.parent_id && map.get(item.parent_id)) {
+        map.get(item.parent_id).children.push(item);
+      } else {
+        roots.push(item);
+      }
+    }
+    setTree(roots);
+  };
 
-  const renderTree = (task: Task, level: number = 0) => {
-    const hasChildren = task.children && task.children.length > 0;
-    
-    return (
-      <div key={task.id} className="relative">
-        {/* Connection lines */}
-        {level > 0 && (
-          <>
-            <div className="absolute left-0 top-0 bottom-1/2 w-px bg-border" style={{ left: `${(level - 1) * 3}rem` }} />
-            <div className="absolute top-1/2 w-8 h-px bg-border" style={{ left: `${(level - 1) * 3}rem` }} />
-          </>
-        )}
-        
-        <div
-          className="mb-4"
-          style={{ marginLeft: `${level * 3}rem` }}
-        >
-          <Card 
-            className="hover:shadow-md transition-shadow cursor-pointer group border-l-4 border-l-primary"
-            onClick={() => setEditingTask(task)}
-          >
-            <CardContent className="p-4">
-              <div className="flex items-start gap-3">
-                {task.is_milestone && (
-                  <Diamond className="h-5 w-5 text-warning fill-warning flex-shrink-0 mt-1" />
-                )}
-                
-                <div className="flex-1 space-y-2">
-                  <div className="flex items-center justify-between">
-                    <h4 className="font-semibold">{task.name}</h4>
-                    <div className="flex items-center gap-2">
-                      {task.assignee && (
-                        <Badge variant="outline" className="gap-1">
-                          <User className="h-3 w-3" />
-                          {task.assignee}
-                        </Badge>
-                      )}
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        className="h-7 w-7 p-0 opacity-0 group-hover:opacity-100 transition-opacity"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          setEditingTask(task);
-                        }}
-                      >
-                        <Pencil className="h-3 w-3" />
-                      </Button>
-                    </div>
-                  </div>
-                  
-                  {task.description && (
-                    <p className="text-sm text-muted-foreground">{task.description}</p>
-                  )}
-                  
-                  <div className="flex items-center gap-3">
-                    <Progress value={task.progress} className="h-2 flex-1" />
-                    <span className="text-sm font-medium">{task.progress}%</span>
-                  </div>
+  const openEdit = (task: any) => {
+    setEditTask(task);
+    setEditOpen(true);
+  };
 
-                  <DMTProgressBars task={task} />
-
-                  {hasChildren && (
-                    <div className="text-xs text-muted-foreground mt-2">
-                      {task.children!.length} subtask{task.children!.length !== 1 ? 's' : ''}
-                    </div>
-                  )}
-                </div>
-              </div>
-            </CardContent>
-          </Card>
+  const renderNode = (node: any, depth = 0) => (
+    <div key={node.id} className="pl-4">
+      <div
+        className="flex items-center justify-between p-2 rounded hover:bg-muted cursor-pointer"
+        onClick={() => setSelectedTask(node)}
+      >
+        <div>
+          <div className="font-medium">{node.title}</div>
+          <div className="text-xs text-muted-foreground">{node.short_description ?? node.description}</div>
         </div>
 
-        {hasChildren && (
-          <div className="space-y-2">
-            {task.children!.map(child => renderTree(child, level + 1))}
-          </div>
-        )}
-      </div>
-    );
-  };
-
-  if (isLoading) {
-    return (
-      <div className="flex items-center justify-center py-12">
-        <div className="text-muted-foreground">Loading tree view...</div>
-      </div>
-    );
-  }
-
-  return (
-    <div className="space-y-4">
-      <h2 className="text-xl font-semibold">Hierarchy Tree</h2>
-      <p className="text-sm text-muted-foreground">Click on any task card to edit it.</p>
-      
-      <div className="space-y-4">
-        {tasks.length === 0 ? (
-          <div className="text-center py-12 text-muted-foreground">
-            No tasks available
-          </div>
-        ) : (
-          tasks.map(task => renderTree(task))
-        )}
+        <div>
+          <button
+            onClick={(e) => {
+              e.stopPropagation();
+              openEdit(node);
+            }}
+            className="p-1 rounded hover:bg-muted"
+          >
+            <MoreHorizontal className="h-4 w-4" />
+          </button>
+        </div>
       </div>
 
-      {editingTask && (
-        <EditTaskDialog
-          task={editingTask}
-          open={!!editingTask}
-          onOpenChange={(open) => !open && setEditingTask(null)}
-          projectId={projectId}
-        />
+      {node.children?.length > 0 && (
+        <div className="ml-4">
+          {node.children.map((c: any) => renderNode(c, depth + 1))}
+        </div>
       )}
     </div>
   );
-};
+
+  return (
+    <div className="flex gap-6">
+      <div className="flex-1 bg-card border rounded-md p-3 overflow-auto max-h-[70vh]">
+        <h4 className="font-semibold mb-3">Hierarchy</h4>
+        {tree.length === 0 ? <div className="text-sm text-muted-foreground">No nodes</div> : tree.map((r) => renderNode(r))}
+      </div>
+
+      <aside className="w-1/3">
+        {selectedTask ? (
+          <TaskDetailsPanel task={selectedTask} />
+        ) : (
+          <div className="p-4 bg-card border rounded-md text-sm text-muted-foreground">Select a node to view details</div>
+        )}
+      </aside>
+
+      <EditTaskDialog
+        open={editOpen}
+        onOpenChange={(v) => {
+          setEditOpen(v);
+          if (!v) setEditTask(null);
+          if (v) load();
+        }}
+        task={editTask}
+      />
+    </div>
+  );
+}
+
+export default TreeView;
