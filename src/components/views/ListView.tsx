@@ -35,6 +35,11 @@ interface Task {
   design_progress?: number;
   manufacture_progress?: number;
   test_progress?: number;
+  ed_stage?: string | null;
+  mes_l1?: string | null;
+  mes_l2?: string | null;
+  mes_l3?: string | null;
+  mes_l4?: string | null;
   start_date: string | null;
   end_date: string | null;
   team_id: string | null;
@@ -42,6 +47,15 @@ interface Task {
   parent_id: string | null;
   children?: Task[];
 }
+
+// ED Stage options
+const ED_STAGES = ["DES", "SIM", "TES", "I-DEP"];
+
+// MES Stage options
+const MES_L1_OPTIONS = ["CUSTOM", "COTS", "COTS-CUSTOM", "COST-CUSTOM"];
+const MES_L2_OPTIONS = ["WA", "NA", "P", "A", "3D", "SM", "PB", "MA", "MC"];
+const MES_L3_OPTIONS = ["VE", "IN"];
+const MES_L4_OPTIONS = ["TH", "--"];
 
 export const ListView = ({ projectId }: ListViewProps) => {
   const [expandedTasks, setExpandedTasks] = useState<Set<string>>(new Set());
@@ -110,6 +124,81 @@ export const ListView = ({ projectId }: ListViewProps) => {
       newExpanded.add(taskId);
     }
     setExpandedTasks(newExpanded);
+  };
+
+  // Calculate ED Stage progress based on stages present
+  const calculateEdProgress = (edStage: string | null | undefined) => {
+    if (!edStage) return 0;
+    const stages = edStage.split(",").map(s => s.trim()).filter(Boolean);
+    return Math.round((stages.length / ED_STAGES.length) * 100);
+  };
+
+  // Calculate MES Stage progress based on L1-L4 filled
+  const calculateMesProgress = (task: Task) => {
+    let filled = 0;
+    if (task.mes_l1 && task.mes_l1 !== "--") filled++;
+    if (task.mes_l2 && task.mes_l2 !== "--") filled++;
+    if (task.mes_l3 && task.mes_l3 !== "--") filled++;
+    if (task.mes_l4 && task.mes_l4 !== "--") filled++;
+    return Math.round((filled / 4) * 100);
+  };
+
+  const StageProgressBars = ({ task }: { task: Task }) => {
+    const edProgress = calculateEdProgress(task.ed_stage);
+    const mesProgress = calculateMesProgress(task);
+    
+    return (
+      <TooltipProvider>
+        <div className="flex items-center gap-2">
+          {/* ED Stage (PLM) Progress */}
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <div className="flex items-center gap-1 min-w-[100px]">
+                <span className="text-xs font-medium text-purple-600 w-8">ED</span>
+                <div className="flex-1 h-2 bg-purple-100 rounded-full overflow-hidden">
+                  <div 
+                    className="h-full bg-gradient-to-r from-purple-500 to-purple-600 transition-all"
+                    style={{ width: `${edProgress}%` }}
+                  />
+                </div>
+                <span className="text-xs text-purple-600 w-8">{edProgress}%</span>
+              </div>
+            </TooltipTrigger>
+            <TooltipContent>
+              <div className="text-xs">
+                <div className="font-semibold">ED Stage (PLM)</div>
+                <div>{task.ed_stage || "None"}</div>
+              </div>
+            </TooltipContent>
+          </Tooltip>
+          
+          {/* MES Stage Progress */}
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <div className="flex items-center gap-1 min-w-[100px]">
+                <span className="text-xs font-medium text-amber-600 w-8">MES</span>
+                <div className="flex-1 h-2 bg-amber-100 rounded-full overflow-hidden">
+                  <div 
+                    className="h-full bg-gradient-to-r from-amber-500 to-amber-600 transition-all"
+                    style={{ width: `${mesProgress}%` }}
+                  />
+                </div>
+                <span className="text-xs text-amber-600 w-8">{mesProgress}%</span>
+              </div>
+            </TooltipTrigger>
+            <TooltipContent>
+              <div className="text-xs">
+                <div className="font-semibold">MES Stage</div>
+                <div>L1: {task.mes_l1 || "--"}</div>
+                <div>L2: {task.mes_l2 || "--"}</div>
+                <div>L3: {task.mes_l3 || "--"}</div>
+                <div>L4: {task.mes_l4 || "--"}</div>
+              </div>
+            </TooltipContent>
+          </Tooltip>
+        </div>
+      </TooltipProvider>
+    );
   };
 
   const DMTProgress = ({ task }: { task: Task }) => (
@@ -199,7 +288,8 @@ export const ListView = ({ projectId }: ListViewProps) => {
             )}
           </div>
 
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-2">
+            <StageProgressBars task={task} />
             <DMTProgress task={task} />
 
             {task.start_date && task.end_date && (

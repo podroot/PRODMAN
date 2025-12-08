@@ -46,6 +46,13 @@ export const CreateTaskDialog = ({
   const [isMilestone, setIsMilestone] = useState(false);
   const [partsBom, setPartsBom] = useState<Array<{name: string; quantity: number; cost: number; supplier: string}>>([]);
   
+  // ED Stage and MES Stage
+  const [edStage, setEdStage] = useState("");
+  const [mesL1, setMesL1] = useState("");
+  const [mesL2, setMesL2] = useState("");
+  const [mesL3, setMesL3] = useState("");
+  const [mesL4, setMesL4] = useState("");
+  
   // 4 General task levels
   const [level1, setLevel1] = useState(false);
   const [level2, setLevel2] = useState(false);
@@ -116,6 +123,11 @@ export const CreateTaskDialog = ({
           test_level_2: testLevel2,
           test_level_3: testLevel3,
           test_level_4: testLevel4,
+          ed_stage: edStage || null,
+          mes_l1: mesL1 || null,
+          mes_l2: mesL2 || null,
+          mes_l3: mesL3 || null,
+          mes_l4: mesL4 || null,
         })
         .select()
         .single();
@@ -160,6 +172,11 @@ export const CreateTaskDialog = ({
     setTestLevel2(false);
     setTestLevel3(false);
     setTestLevel4(false);
+    setEdStage("");
+    setMesL1("");
+    setMesL2("");
+    setMesL3("");
+    setMesL4("");
   };
 
   const handleSubmit = (e: React.FormEvent) => {
@@ -264,6 +281,89 @@ export const CreateTaskDialog = ({
                 checked={isMilestone}
                 onCheckedChange={setIsMilestone}
               />
+            </div>
+
+            {/* ED Stage (PLM) and MES Stage Section */}
+            <div className="border-t pt-4 mt-2">
+              <h3 className="font-semibold mb-3 text-purple-600">ED Stage (PLM) & MES Stage</h3>
+              
+              <div className="grid gap-4">
+                <div className="grid gap-2">
+                  <Label htmlFor="ed-stage" className="text-purple-600 font-medium">ED Stage (PLM)</Label>
+                  <Input
+                    id="ed-stage"
+                    value={edStage}
+                    onChange={(e) => setEdStage(e.target.value)}
+                    placeholder="e.g., DES, SIM, TES, I-DEP"
+                  />
+                  <p className="text-xs text-muted-foreground">Comma-separated stages: DES (Design), SIM (Simulation), TES (Test), I-DEP</p>
+                </div>
+                
+                <div className="grid grid-cols-4 gap-2">
+                  <div className="grid gap-2">
+                    <Label htmlFor="mes-l1" className="text-amber-600 font-medium">MES L1</Label>
+                    <Select value={mesL1} onValueChange={setMesL1}>
+                      <SelectTrigger>
+                        <SelectValue placeholder="--" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="--">--</SelectItem>
+                        <SelectItem value="CUSTOM">CUSTOM</SelectItem>
+                        <SelectItem value="COTS">COTS</SelectItem>
+                        <SelectItem value="COTS-CUSTOM">COTS-CUSTOM</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  
+                  <div className="grid gap-2">
+                    <Label htmlFor="mes-l2" className="text-amber-600 font-medium">MES L2</Label>
+                    <Select value={mesL2} onValueChange={setMesL2}>
+                      <SelectTrigger>
+                        <SelectValue placeholder="--" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="--">--</SelectItem>
+                        <SelectItem value="WA">WA</SelectItem>
+                        <SelectItem value="NA">NA</SelectItem>
+                        <SelectItem value="P">P</SelectItem>
+                        <SelectItem value="A">A</SelectItem>
+                        <SelectItem value="3D">3D</SelectItem>
+                        <SelectItem value="SM">SM</SelectItem>
+                        <SelectItem value="PB">PB</SelectItem>
+                        <SelectItem value="MA">MA</SelectItem>
+                        <SelectItem value="MC">MC</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  
+                  <div className="grid gap-2">
+                    <Label htmlFor="mes-l3" className="text-amber-600 font-medium">MES L3</Label>
+                    <Select value={mesL3} onValueChange={setMesL3}>
+                      <SelectTrigger>
+                        <SelectValue placeholder="--" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="--">--</SelectItem>
+                        <SelectItem value="VE">VE</SelectItem>
+                        <SelectItem value="IN">IN</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  
+                  <div className="grid gap-2">
+                    <Label htmlFor="mes-l4" className="text-amber-600 font-medium">MES L4</Label>
+                    <Select value={mesL4} onValueChange={setMesL4}>
+                      <SelectTrigger>
+                        <SelectValue placeholder="--" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="--">--</SelectItem>
+                        <SelectItem value="TH">TH</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+                </div>
+              </div>
             </div>
 
             <div className="border-t pt-4 mt-2">

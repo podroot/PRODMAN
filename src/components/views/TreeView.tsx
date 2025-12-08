@@ -27,6 +27,11 @@ interface Task {
   design_progress?: number;
   manufacture_progress?: number;
   test_progress?: number;
+  ed_stage?: string | null;
+  mes_l1?: string | null;
+  mes_l2?: string | null;
+  mes_l3?: string | null;
+  mes_l4?: string | null;
   is_milestone: boolean;
   parent_id: string | null;
   start_date: string | null;
@@ -36,6 +41,9 @@ interface Task {
   position: number;
   children?: Task[];
 }
+
+// ED Stage options
+const ED_STAGES = ["DES", "SIM", "TES", "I-DEP"];
 
 export const TreeView = ({ projectId }: TreeViewProps) => {
   const [editingTask, setEditingTask] = useState<Task | null>(null);
@@ -75,6 +83,85 @@ export const TreeView = ({ projectId }: TreeViewProps) => {
     });
 
     return rootTasks;
+  };
+
+  // Calculate ED Stage progress
+  const calculateEdProgress = (edStage: string | null | undefined) => {
+    if (!edStage) return 0;
+    const stages = edStage.split(",").map(s => s.trim()).filter(Boolean);
+    return Math.round((stages.length / ED_STAGES.length) * 100);
+  };
+
+  // Calculate MES Stage progress
+  const calculateMesProgress = (task: Task) => {
+    let filled = 0;
+    if (task.mes_l1 && task.mes_l1 !== "--") filled++;
+    if (task.mes_l2 && task.mes_l2 !== "--") filled++;
+    if (task.mes_l3 && task.mes_l3 !== "--") filled++;
+    if (task.mes_l4 && task.mes_l4 !== "--") filled++;
+    return Math.round((filled / 4) * 100);
+  };
+
+  const StageProgressBars = ({ task }: { task: Task }) => {
+    const edProgress = calculateEdProgress(task.ed_stage);
+    const mesProgress = calculateMesProgress(task);
+    
+    return (
+      <TooltipProvider>
+        <div className="grid grid-cols-2 gap-3 mt-2 p-2 bg-muted/30 rounded-lg">
+          {/* ED Stage (PLM) */}
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <div className="space-y-1">
+                <div className="flex items-center justify-between text-xs">
+                  <span className="font-medium text-purple-600">ED Stage (PLM)</span>
+                  <span className="text-purple-600">{edProgress}%</span>
+                </div>
+                <div className="h-2 bg-purple-100 rounded-full overflow-hidden">
+                  <div 
+                    className="h-full bg-gradient-to-r from-purple-500 to-purple-600 transition-all"
+                    style={{ width: `${edProgress}%` }}
+                  />
+                </div>
+                <div className="text-xs text-muted-foreground truncate">
+                  {task.ed_stage || "None"}
+                </div>
+              </div>
+            </TooltipTrigger>
+            <TooltipContent>ED Stage: {task.ed_stage || "None"}</TooltipContent>
+          </Tooltip>
+          
+          {/* MES Stage */}
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <div className="space-y-1">
+                <div className="flex items-center justify-between text-xs">
+                  <span className="font-medium text-amber-600">MES Stage</span>
+                  <span className="text-amber-600">{mesProgress}%</span>
+                </div>
+                <div className="h-2 bg-amber-100 rounded-full overflow-hidden">
+                  <div 
+                    className="h-full bg-gradient-to-r from-amber-500 to-amber-600 transition-all"
+                    style={{ width: `${mesProgress}%` }}
+                  />
+                </div>
+                <div className="text-xs text-muted-foreground truncate">
+                  {[task.mes_l1, task.mes_l2, task.mes_l3, task.mes_l4].filter(Boolean).join(" | ") || "None"}
+                </div>
+              </div>
+            </TooltipTrigger>
+            <TooltipContent>
+              <div className="text-xs">
+                <div>L1: {task.mes_l1 || "--"}</div>
+                <div>L2: {task.mes_l2 || "--"}</div>
+                <div>L3: {task.mes_l3 || "--"}</div>
+                <div>L4: {task.mes_l4 || "--"}</div>
+              </div>
+            </TooltipContent>
+          </Tooltip>
+        </div>
+      </TooltipProvider>
+    );
   };
 
   const DMTProgressBars = ({ task }: { task: Task }) => (
@@ -191,6 +278,7 @@ export const TreeView = ({ projectId }: TreeViewProps) => {
                     <span className="text-sm font-medium">{task.progress}%</span>
                   </div>
 
+                  <StageProgressBars task={task} />
                   <DMTProgressBars task={task} />
 
                   {hasChildren && (

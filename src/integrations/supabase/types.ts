@@ -74,6 +74,7 @@ export type Database = {
           design_test_model: boolean | null
           design_test_model_assignee: string | null
           drawing_number: string | null
+          ed_stage: string | null
           end_date: string | null
           id: string
           inventory: string | null
@@ -89,6 +90,10 @@ export type Database = {
           manufacture_level_4: boolean | null
           manufacture_progress: number | null
           material: string | null
+          mes_l1: string | null
+          mes_l2: string | null
+          mes_l3: string | null
+          mes_l4: string | null
           name: string
           parent_id: string | null
           part_number: string | null
@@ -141,6 +146,7 @@ export type Database = {
           design_test_model?: boolean | null
           design_test_model_assignee?: string | null
           drawing_number?: string | null
+          ed_stage?: string | null
           end_date?: string | null
           id?: string
           inventory?: string | null
@@ -156,6 +162,10 @@ export type Database = {
           manufacture_level_4?: boolean | null
           manufacture_progress?: number | null
           material?: string | null
+          mes_l1?: string | null
+          mes_l2?: string | null
+          mes_l3?: string | null
+          mes_l4?: string | null
           name: string
           parent_id?: string | null
           part_number?: string | null
@@ -208,6 +218,7 @@ export type Database = {
           design_test_model?: boolean | null
           design_test_model_assignee?: string | null
           drawing_number?: string | null
+          ed_stage?: string | null
           end_date?: string | null
           id?: string
           inventory?: string | null
@@ -223,6 +234,10 @@ export type Database = {
           manufacture_level_4?: boolean | null
           manufacture_progress?: number | null
           material?: string | null
+          mes_l1?: string | null
+          mes_l2?: string | null
+          mes_l3?: string | null
+          mes_l4?: string | null
           name?: string
           parent_id?: string | null
           part_number?: string | null
