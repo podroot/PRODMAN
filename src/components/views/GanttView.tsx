@@ -1,91 +1,158 @@
-// src/views/GanttView.tsx
-import React, { useEffect, useState } from "react";
+import { useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
-import EditTaskDialog from "@/components/dialogs/EditTaskDialog";
-import TaskDetailsPanel from "@/components/TaskDetailsPanel";
-import { MoreHorizontal } from "lucide-react";
+import { Diamond } from "lucide-react";
+import { format, differenceInDays, startOfMonth, endOfMonth, eachDayOfInterval } from "date-fns";
+import { EditTaskDialog } from "../dialogs/EditTaskDialog";
 
-/**
- * Simple Gantt-like list. Each task shows start/end and a visual bar.
- * For a full interactive Gantt consider integrating a library (like frappe-gantt or react-gantt).
- */
-export function GanttView({ projectId }: { projectId: string }) {
-  const [tasks, setTasks] = useState<any[]>([]);
-  const [selectedTask, setSelectedTask] = useState<any | null>(null);
-  const [editTask, setEditTask] = useState<any | null>(null);
-  const [editOpen, setEditOpen] = useState(false);
+interface GanttViewProps {
+  projectId: string;
+}
 
-  useEffect(() => {
-    if (!projectId) return;
-    fetchTasks();
-  }, [projectId]);
+interface Task {
+  id: string;
+  name: string;
+  description: string | null;
+  assignee: string | null;
+  progress: number;
+  start_date: string | null;
+  end_date: string | null;
+  is_milestone: boolean;
+  project_id: string;
+  position: number;
+  team_id: string | null;
+  parent_id: string | null;
+}
 
-  const fetchTasks = async () => {
-    const { data } = await supabase.from("tasks").select("*").eq("project_id", projectId).order("start_date", { ascending: true });
-    if (data) setTasks(data);
+export const GanttView = ({ projectId }: GanttViewProps) => {
+  const [editingTask, setEditingTask] = useState<Task | null>(null);
+
+  const { data: tasks = [], isLoading } = useQuery({
+    queryKey: ["tasks", projectId],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("tasks")
+        .select("*")
+        .eq("project_id", projectId)
+        .not("start_date", "is", null)
+        .not("end_date", "is", null)
+        .order("start_date");
+      
+      if (error) throw error;
+      return data as Task[];
+    },
+  });
+
+  if (isLoading) {
+    return (
+      <div className="flex items-center justify-center py-12">
+        <div className="text-muted-foreground">Loading Gantt chart...</div>
+      </div>
+    );
+  }
+
+  if (tasks.length === 0) {
+    return (
+      <div className="text-center py-12 text-muted-foreground">
+        No tasks with dates available for Gantt view
+      </div>
+    );
+  }
+
+  const allDates = tasks.flatMap(t => [new Date(t.start_date!), new Date(t.end_date!)]);
+  const minDate = startOfMonth(new Date(Math.min(...allDates.map(d => d.getTime()))));
+  const maxDate = endOfMonth(new Date(Math.max(...allDates.map(d => d.getTime()))));
+  const dateRange = eachDayOfInterval({ start: minDate, end: maxDate });
+  const totalDays = dateRange.length;
+
+  const getTaskPosition = (task: Task) => {
+    const taskStart = new Date(task.start_date!);
+    const taskEnd = new Date(task.end_date!);
+    const startOffset = differenceInDays(taskStart, minDate);
+    const duration = differenceInDays(taskEnd, taskStart) + 1;
+    
+    return {
+      left: `${(startOffset / totalDays) * 100}%`,
+      width: `${(duration / totalDays) * 100}%`,
+    };
   };
 
-  const openEdit = (task: any) => {
-    setEditTask(task);
-    setEditOpen(true);
+  const getProgressColor = (progress: number) => {
+    if (progress === 0) return "bg-muted";
+    if (progress < 50) return "bg-warning";
+    if (progress < 100) return "bg-info";
+    return "bg-success";
   };
-
-  // compute min/max date for rudimentary scaling
-  const minDate = tasks.reduce((acc, t) => {
-    const s = t.start_date ? new Date(t.start_date) : null;
-    return s && (!acc || s < acc) ? s : acc;
-  }, null as Date | null);
-
-  const maxDate = tasks.reduce((acc, t) => {
-    const e = t.end_date ? new Date(t.end_date) : null;
-    return e && (!acc || e > acc) ? e : acc;
-  }, null as Date | null);
-
-  const totalDays = minDate && maxDate ? Math.max(1, Math.ceil((maxDate.getTime() - minDate.getTime()) / (1000 * 60 * 60 * 24))) : 1;
 
   return (
-    <div className="flex gap-6">
-      <div className="flex-1 bg-card border rounded-md p-3 overflow-auto max-h-[70vh]">
-        <h4 className="font-semibold mb-3">Gantt</h4>
+    <div className="space-y-4">
+      <h2 className="text-xl font-semibold">Gantt Chart</h2>
+      <p className="text-sm text-muted-foreground">Click on a task bar to edit details.</p>
+      
+      <div className="border rounded-lg bg-card overflow-auto">
+        <div className="min-w-[800px]">
+          {/* Timeline header */}
+          <div className="flex border-b bg-muted/50 sticky top-0 z-10">
+            <div className="w-64 p-3 font-semibold border-r">Task Name</div>
+            <div className="flex-1 relative h-12">
+              {dateRange.filter((_, i) => i % Math.ceil(totalDays / 30) === 0).map((date, i) => (
+                <div
+                  key={i}
+                  className="absolute top-0 h-full flex items-center px-2 text-xs text-muted-foreground"
+                  style={{ left: `${(differenceInDays(date, minDate) / totalDays) * 100}%` }}
+                >
+                  {format(date, "MMM d")}
+                </div>
+              ))}
+            </div>
+          </div>
 
-        <div className="space-y-3">
+          {/* Task rows */}
           {tasks.map((task) => {
-            const s = task.start_date ? new Date(task.start_date) : null;
-            const e = task.end_date ? new Date(task.end_date) : null;
-            const leftPercent = s && minDate ? ( (s.getTime() - (minDate!.getTime())) / (totalDays * 24 * 60 * 60 * 1000) ) * 100 : 0;
-            const widthPercent =
-              s && e && minDate
-                ? Math.max(2, ((e.getTime() - s.getTime()) / (totalDays * 24 * 60 * 60 * 1000)) * 100)
-                : 10;
-
+            const position = getTaskPosition(task);
+            
             return (
-              <div key={task.id} className="p-2 rounded-md border bg-background cursor-pointer" onClick={() => setSelectedTask(task)}>
-                <div className="flex items-center justify-between">
-                  <div>
-                    <div className="font-medium">{task.title}</div>
-                    <div className="text-xs text-muted-foreground">{task.start_date ? new Date(task.start_date).toLocaleDateString() : "—"} → {task.end_date ? new Date(task.end_date).toLocaleDateString() : "—"}</div>
+              <div 
+                key={task.id} 
+                className="flex border-b hover:bg-muted/30 transition-colors cursor-pointer"
+                onClick={() => setEditingTask(task)}
+              >
+                <div className="w-64 p-3 border-r">
+                  <div className="flex items-center gap-2">
+                    {task.is_milestone && (
+                      <Diamond className="h-4 w-4 text-warning fill-warning flex-shrink-0" />
+                    )}
+                    <span className="font-medium truncate">{task.name}</span>
                   </div>
-
-                  <div>
-                    <button
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        openEdit(task);
-                      }}
-                      className="p-2 rounded hover:bg-muted"
-                    >
-                      <MoreHorizontal className="h-4 w-4" />
-                    </button>
+                  <div className="text-xs text-muted-foreground mt-1">
+                    {task.progress}% complete
                   </div>
                 </div>
-
-                {/* Visual bar */}
-                <div className="mt-2 relative h-6 bg-muted rounded overflow-hidden">
-                  <div className="absolute inset-0 flex">
-                    <div style={{ width: `${leftPercent}%` }} />
-                    <div style={{ width: `${widthPercent}%` }} className="bg-primary/80 transition-all" />
-                    <div style={{ width: `${100 - leftPercent - widthPercent}%` }} />
-                  </div>
+                
+                <div className="flex-1 relative p-3">
+                  {task.is_milestone ? (
+                    <div
+                      className="absolute top-1/2 -translate-y-1/2 hover:scale-125 transition-transform"
+                      style={{ left: position.left }}
+                    >
+                      <Diamond className="h-5 w-5 text-warning fill-warning" />
+                    </div>
+                  ) : (
+                    <div
+                      className="absolute top-1/2 -translate-y-1/2 h-6 rounded overflow-hidden shadow-sm hover:shadow-md hover:h-7 transition-all cursor-pointer"
+                      style={position}
+                    >
+                      <div className={`h-full ${getProgressColor(task.progress)}`}>
+                        <div 
+                          className="h-full bg-foreground/20"
+                          style={{ width: `${task.progress}%` }}
+                        />
+                      </div>
+                      <div className="absolute inset-0 flex items-center px-2 text-xs font-medium text-foreground">
+                        <span className="truncate">{task.name}</span>
+                      </div>
+                    </div>
+                  )}
                 </div>
               </div>
             );
@@ -93,21 +160,14 @@ export function GanttView({ projectId }: { projectId: string }) {
         </div>
       </div>
 
-      <aside className="w-1/3">
-        {selectedTask ? <TaskDetailsPanel task={selectedTask} /> : <div className="p-4 bg-card border rounded-md text-sm text-muted-foreground">Select a task to view details</div>}
-      </aside>
-
-      <EditTaskDialog
-        open={editOpen}
-        onOpenChange={(v) => {
-          setEditOpen(v);
-          if (!v) setEditTask(null);
-          if (v) fetchTasks();
-        }}
-        task={editTask}
-      />
+      {editingTask && (
+        <EditTaskDialog
+          task={editingTask}
+          open={!!editingTask}
+          onOpenChange={(open) => !open && setEditingTask(null)}
+          projectId={projectId}
+        />
+      )}
     </div>
   );
-}
-
-export default GanttView;
+};
