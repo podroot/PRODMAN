@@ -1,73 +1,143 @@
-# Welcome to your Lovable project
+# ProjectFlow - Project Management System
 
-## Project info
+A powerful project management application built with React, TypeScript, Vite, and Supabase.
 
-**URL**: https://lovable.dev/projects/a038924e-eec7-451b-bf83-f4e16064d76d
+## Features
 
-## How can I edit this code?
+- 📊 **Multiple Views**: List, Kanban, Gantt Chart, and Tree Map
+- 📥 **Import/Export**: Excel import/export with full project structure
+- 🎯 **Task Management**: Hierarchical tasks with subtasks
+- 📈 **Progress Tracking**: DMT (Design, Manufacture, Test) progress tracking
+- 👥 **Team Collaboration**: Team and user management
+- 🔐 **Authentication**: Secure user authentication
+- 🎨 **Modern UI**: Beautiful, spacious, and captivating interface
 
-There are several ways of editing your application.
+## Quick Start
 
-**Use Lovable**
+### Prerequisites
 
-Simply visit the [Lovable Project](https://lovable.dev/projects/a038924e-eec7-451b-bf83-f4e16064d76d) and start prompting.
+- Node.js 18+ and npm
+- Docker Desktop (for local Supabase)
+- Supabase CLI (for database management)
 
-Changes made via Lovable will be committed automatically to this repo.
+### Installation
 
-**Use your preferred IDE**
+```bash
+# Clone the repository
+git clone https://github.com/pranav-sheshendra/infinite-canvas.git
+cd infinite-canvas
 
-If you want to work locally using your own IDE, you can clone this repo and push changes. Pushed changes will also be reflected in Lovable.
+# Install dependencies
+npm install
 
-The only requirement is having Node.js & npm installed - [install with nvm](https://github.com/nvm-sh/nvm#installing-and-updating)
+# Set up environment variables
+# Copy .env.example to .env.local and fill in your Supabase credentials
+# See SUPABASE_SETUP.md for detailed instructions
 
-Follow these steps:
+# Start local Supabase (requires Docker)
+supabase start
 
-```sh
-# Step 1: Clone the repository using the project's Git URL.
-git clone <YOUR_GIT_URL>
-
-# Step 2: Navigate to the project directory.
-cd <YOUR_PROJECT_NAME>
-
-# Step 3: Install the necessary dependencies.
-npm i
-
-# Step 4: Start the development server with auto-reloading and an instant preview.
+# Start development server
 npm run dev
 ```
 
-**Edit a file directly in GitHub**
+Visit `http://localhost:8080` to see your app!
 
-- Navigate to the desired file(s).
-- Click the "Edit" button (pencil icon) at the top right of the file view.
-- Make your changes and commit the changes.
+## Local Development with Supabase
 
-**Use GitHub Codespaces**
+See [SUPABASE_SETUP.md](./SUPABASE_SETUP.md) for complete instructions on:
+- Installing Supabase CLI
+- Setting up local Supabase instance
+- Working with migrations
+- Testing locally
 
-- Navigate to the main page of your repository.
-- Click on the "Code" button (green button) near the top right.
-- Select the "Codespaces" tab.
-- Click on "New codespace" to launch a new Codespace environment.
-- Edit files directly within the Codespace and commit and push your changes once you're done.
+## Deployment
 
-## What technologies are used for this project?
+### Vercel Deployment
 
-This project is built with:
+See [DEPLOYMENT.md](./DEPLOYMENT.md) for step-by-step Vercel deployment instructions.
 
-- Vite
-- TypeScript
-- React
-- shadcn-ui
-- Tailwind CSS
+### Automated Migrations
 
-## How can I deploy this project?
+This project includes GitHub Actions for automated database migrations:
+- Migrations deploy automatically on push to `main` branch
+- See `.github/workflows/deploy-migrations.yml` for configuration
+- Requires GitHub Secrets setup (see SUPABASE_SETUP.md)
 
-Simply open [Lovable](https://lovable.dev/projects/a038924e-eec7-451b-bf83-f4e16064d76d) and click on Share -> Publish.
+## Project Structure
 
-## Can I connect a custom domain to my Lovable project?
+```
+infinite-canvas/
+├── src/
+│   ├── components/      # React components
+│   │   ├── views/       # List, Kanban, Gantt, Tree views
+│   │   ├── dialogs/     # Modal dialogs
+│   │   └── ui/          # shadcn/ui components
+│   ├── pages/           # Page components
+│   ├── contexts/        # React contexts
+│   └── integrations/    # Supabase client
+├── supabase/
+│   ├── migrations/      # Database migration files
+│   └── config.toml      # Supabase configuration
+└── .github/
+    └── workflows/       # GitHub Actions workflows
+```
 
-Yes, you can!
+## Technologies
 
-To connect a domain, navigate to Project > Settings > Domains and click Connect Domain.
+- **Frontend**: React 18, TypeScript, Vite
+- **UI**: Tailwind CSS, shadcn/ui, Radix UI
+- **Backend**: Supabase (PostgreSQL, Auth, Storage)
+- **State Management**: TanStack Query (React Query)
+- **Routing**: React Router
+- **Drag & Drop**: dnd-kit
+- **Charts**: Recharts
+- **Date Handling**: date-fns
 
-Read more here: [Setting up a custom domain](https://docs.lovable.dev/features/custom-domain#custom-domain)
+## Environment Variables
+
+Required environment variables:
+
+```env
+VITE_SUPABASE_URL=your_supabase_url
+VITE_SUPABASE_PUBLISHABLE_KEY=your_supabase_anon_key
+```
+
+For local development, use:
+```env
+VITE_SUPABASE_URL=http://localhost:54321
+VITE_SUPABASE_PUBLISHABLE_KEY=eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZS1kZW1vIiwicm9sZSI6ImFub24iLCJleHAiOjE5ODM4MTI5OTZ9.CRXP1A7WOeoJeXxjNni43kdQwgnWNReilDMblYTn_I0
+```
+
+## Scripts
+
+```bash
+npm run dev          # Start development server
+npm run build        # Build for production
+npm run preview      # Preview production build
+npm run lint         # Run ESLint
+```
+
+## Contributing
+
+1. Fork the repository
+2. Create a feature branch
+3. Make your changes
+4. Test locally with `supabase start`
+5. Commit and push
+6. Create a Pull Request
+
+## License
+
+MIT License
+
+## Support
+
+For issues and questions:
+- Check [SUPABASE_SETUP.md](./SUPABASE_SETUP.md) for Supabase setup
+- Check [DEPLOYMENT.md](./DEPLOYMENT.md) for deployment help
+- Open an issue on GitHub
+
+---
+
+Built with ❤️ using Lovable.dev
