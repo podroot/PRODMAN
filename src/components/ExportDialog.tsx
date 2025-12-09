@@ -448,12 +448,12 @@ export const ExportDialog = ({ open, onOpenChange, projectId }: ExportDialogProp
           </div>
         </div>
         
-        <DialogFooter>
-          <Button variant="outline" onClick={() => onOpenChange(false)}>
+        <DialogFooter className="gap-3 pt-4">
+          <Button variant="outline" onClick={() => onOpenChange(false)} className="h-11 px-6 font-medium">
             Cancel
           </Button>
-          <Button onClick={exportToExcel} className="gap-2">
-            <Download className="h-4 w-4" />
+          <Button onClick={exportToExcel} className="gap-2 h-11 px-6 font-semibold bg-primary hover:bg-primary/90 shadow-md">
+            <Download className="h-5 w-5" />
             Export Excel
           </Button>
         </DialogFooter>

@@ -52,30 +52,30 @@ const Dashboard = () => {
                 onSelectProject={setSelectedProjectId}
               />
             </div>
-            <div className="flex items-center gap-3">
+            <div className="flex items-center gap-2">
               {user?.role === "admin" && (
                 <Button 
-                  variant="outline"
+                  variant="secondary"
                   onClick={() => navigate("/admin")}
-                  className="gap-2 hover-lift"
+                  className="gap-2 h-10 px-4 font-medium"
                 >
                   <Shield className="h-4 w-4" />
                   Admin
                 </Button>
               )}
               <Button 
-                variant="outline"
+                variant="secondary"
                 onClick={() => navigate("/teams")}
-                className="gap-2 hover-lift"
+                className="gap-2 h-10 px-4 font-medium"
               >
                 <Users className="h-4 w-4" />
                 Teams
               </Button>
-              <div className="h-6 w-px bg-border" />
+              <div className="h-8 w-px bg-border mx-1" />
               <Button 
                 variant="outline"
                 onClick={() => setIsImportDialogOpen(true)}
-                className="gap-2 hover-lift"
+                className="gap-2 h-10 px-4 font-medium border-2 hover:bg-primary hover:text-primary-foreground hover:border-primary"
               >
                 <Upload className="h-4 w-4" />
                 Import
@@ -83,27 +83,27 @@ const Dashboard = () => {
               <Button 
                 variant="outline"
                 onClick={handleExportClick}
-                className="gap-2 hover-lift"
+                className="gap-2 h-10 px-4 font-medium border-2 hover:bg-primary hover:text-primary-foreground hover:border-primary"
               >
                 <FileSpreadsheet className="h-4 w-4" />
                 Export
               </Button>
               <Button 
                 onClick={() => setIsCreateProjectOpen(true)}
-                className="gap-2 shadow-lg shadow-primary/25 hover-lift bg-gradient-to-r from-primary to-primary/90"
+                className="gap-2 h-10 px-5 font-semibold shadow-lg shadow-primary/30 bg-primary hover:bg-primary/90"
               >
                 <Plus className="h-4 w-4" />
                 New Project
               </Button>
-              <div className="h-6 w-px bg-border" />
+              <div className="h-8 w-px bg-border mx-1" />
               <Button 
-                variant="ghost"
+                variant="outline"
                 size="icon"
                 onClick={() => {
                   logout();
                   navigate("/login");
                 }}
-                className="hover:bg-destructive/10 hover:text-destructive"
+                className="h-10 w-10 border-2 hover:bg-destructive hover:text-white hover:border-destructive"
               >
                 <LogOut className="h-4 w-4" />
               </Button>
@@ -159,7 +159,7 @@ const Dashboard = () => {
               <Button 
                 onClick={() => setIsCreateProjectOpen(true)} 
                 size="lg" 
-                className="gap-2 text-base px-8 h-14 shadow-lg shadow-primary/25 hover-lift bg-gradient-to-r from-primary to-primary/90"
+                className="gap-2 text-base px-8 h-14 font-semibold shadow-xl shadow-primary/30 bg-primary hover:bg-primary/90"
               >
                 <Plus className="h-5 w-5" />
                 Create New Project
@@ -168,7 +168,7 @@ const Dashboard = () => {
                 onClick={() => setIsImportDialogOpen(true)} 
                 size="lg" 
                 variant="outline" 
-                className="gap-2 text-base px-8 h-14 hover-lift"
+                className="gap-2 text-base px-8 h-14 font-semibold border-2 hover:bg-primary hover:text-white hover:border-primary"
               >
                 <Upload className="h-5 w-5" />
                 Import from Excel

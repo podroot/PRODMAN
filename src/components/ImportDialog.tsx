@@ -621,23 +621,23 @@ export const ImportDialog = ({ open, onOpenChange, onSuccess }: ImportDialogProp
           )}
         </div>
         
-        <DialogFooter>
-          <Button variant="outline" onClick={handleClose}>
+        <DialogFooter className="gap-3 pt-4">
+          <Button variant="outline" onClick={handleClose} className="h-11 px-6 font-medium">
             Cancel
           </Button>
           <Button
             onClick={() => importProject.mutate()}
             disabled={!parsedData || importProject.isPending}
-            className="gap-2"
+            className="gap-2 h-11 px-6 font-semibold bg-primary hover:bg-primary/90 shadow-md"
           >
             {importProject.isPending ? (
               <>
-                <Loader2 className="h-4 w-4 animate-spin" />
+                <Loader2 className="h-5 w-5 animate-spin" />
                 Importing...
               </>
             ) : (
               <>
-                <Upload className="h-4 w-4" />
+                <Upload className="h-5 w-5" />
                 Import Project
               </>
             )}

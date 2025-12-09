@@ -156,16 +156,16 @@ All colors MUST be HSL.
   .bg-gradient-mesh {
     background-color: hsl(var(--background));
     background-image: 
-      radial-gradient(at 40% 20%, hsl(var(--primary) / 0.08) 0px, transparent 50%),
-      radial-gradient(at 80% 0%, hsl(var(--secondary) / 0.06) 0px, transparent 50%),
-      radial-gradient(at 0% 50%, hsl(var(--accent) / 0.05) 0px, transparent 50%),
-      radial-gradient(at 80% 50%, hsl(var(--info) / 0.05) 0px, transparent 50%),
-      radial-gradient(at 0% 100%, hsl(var(--primary) / 0.05) 0px, transparent 50%);
+      radial-gradient(at 40% 20%, hsl(var(--primary) / 0.12) 0px, transparent 50%),
+      radial-gradient(at 80% 0%, hsl(var(--secondary) / 0.10) 0px, transparent 50%),
+      radial-gradient(at 0% 50%, hsl(var(--accent) / 0.08) 0px, transparent 50%),
+      radial-gradient(at 80% 50%, hsl(var(--info) / 0.08) 0px, transparent 50%),
+      radial-gradient(at 0% 100%, hsl(var(--primary) / 0.08) 0px, transparent 50%);
   }
 
   /* Glass effect */
   .glass {
-    @apply backdrop-blur-md bg-background/80;
+    @apply backdrop-blur-md bg-card/95 shadow-sm;
   }
 
   /* Shimmer animation */

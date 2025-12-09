@@ -334,9 +334,9 @@ export const ListView = ({ projectId }: ListViewProps) => {
             setParentTaskId(null);
             setIsCreateDialogOpen(true);
           }} 
-          className="gap-2 shadow-lg shadow-primary/25 hover-lift"
+          className="gap-2 h-11 px-6 font-semibold bg-primary hover:bg-primary/90 shadow-lg shadow-primary/30"
         >
-          <Plus className="h-4 w-4" />
+          <Plus className="h-5 w-5" />
           Add Task
         </Button>
       </div>
@@ -367,9 +367,9 @@ export const ListView = ({ projectId }: ListViewProps) => {
                 setParentTaskId(null);
                 setIsCreateDialogOpen(true);
               }}
-              className="gap-2"
+              className="gap-2 h-11 px-6 font-semibold bg-primary hover:bg-primary/90 shadow-lg"
             >
-              <Plus className="h-4 w-4" />
+              <Plus className="h-5 w-5" />
               Create First Task
             </Button>
           </div>
