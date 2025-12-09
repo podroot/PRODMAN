@@ -44,7 +44,6 @@ export const CreateTaskDialog = ({
   const [endDate, setEndDate] = useState("");
   const [teamId, setTeamId] = useState<string>("");
   const [isMilestone, setIsMilestone] = useState(false);
-  const [partsBom, setPartsBom] = useState<Array<{name: string; quantity: number; cost: number; supplier: string}>>([]);
   
   // ED Stage and MES Stage
   const [edStage, setEdStage] = useState("");
@@ -106,7 +105,6 @@ export const CreateTaskDialog = ({
           end_date: endDate || null,
           team_id: teamId || null,
           is_milestone: isMilestone,
-          parts_bom: JSON.stringify(partsBom),
           level_1_complete: level1,
           level_2_complete: level2,
           level_3_complete: level3,
@@ -155,7 +153,6 @@ export const CreateTaskDialog = ({
     setEndDate("");
     setTeamId("");
     setIsMilestone(false);
-    setPartsBom([]);
     setLevel1(false);
     setLevel2(false);
     setLevel3(false);
@@ -458,71 +455,6 @@ export const CreateTaskDialog = ({
                   </div>
                 </div>
               </div>
-            </div>
-
-            <div className="border-t pt-4 mt-2">
-              <div className="flex items-center justify-between mb-3">
-                <h3 className="font-semibold">Bill of Materials (BOM)</h3>
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  onClick={() => setPartsBom([...partsBom, { name: "", quantity: 1, cost: 0, supplier: "" }])}
-                >
-                  Add Part
-                </Button>
-              </div>
-              
-              {partsBom.map((part, index) => (
-                <div key={index} className="grid grid-cols-5 gap-2 mb-2">
-                  <Input
-                    placeholder="Part name"
-                    value={part.name}
-                    onChange={(e) => {
-                      const updated = [...partsBom];
-                      updated[index].name = e.target.value;
-                      setPartsBom(updated);
-                    }}
-                  />
-                  <Input
-                    type="number"
-                    placeholder="Qty"
-                    value={part.quantity}
-                    onChange={(e) => {
-                      const updated = [...partsBom];
-                      updated[index].quantity = Number(e.target.value);
-                      setPartsBom(updated);
-                    }}
-                  />
-                  <Input
-                    type="number"
-                    placeholder="Cost"
-                    value={part.cost}
-                    onChange={(e) => {
-                      const updated = [...partsBom];
-                      updated[index].cost = Number(e.target.value);
-                      setPartsBom(updated);
-                    }}
-                  />
-                  <Input
-                    placeholder="Supplier"
-                    value={part.supplier}
-                    onChange={(e) => {
-                      const updated = [...partsBom];
-                      updated[index].supplier = e.target.value;
-                      setPartsBom(updated);
-                    }}
-                  />
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="sm"
-                    onClick={() => setPartsBom(partsBom.filter((_, i) => i !== index))}
-                  >
-                    Remove
-                  </Button>
-                </div>
-              ))}
             </div>
           </div>
           

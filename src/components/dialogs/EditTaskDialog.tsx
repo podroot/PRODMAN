@@ -91,9 +91,6 @@ export const EditTaskDialog = ({
   const [endDate, setEndDate] = useState(task.end_date || "");
   const [teamId, setTeamId] = useState(task.team_id || "");
   const [isMilestone, setIsMilestone] = useState(task.is_milestone);
-  const [partsBom, setPartsBom] = useState<Array<{name: string; quantity: number; cost: number; supplier: string}>>(
-    typeof (task as any).parts_bom === 'string' ? JSON.parse((task as any).parts_bom || '[]') : ((task as any).parts_bom || [])
-  );
   
   // Design stages state
   const [designStages, setDesignStages] = useState<Record<string, boolean>>({});
@@ -136,9 +133,6 @@ export const EditTaskDialog = ({
     setEndDate(task.end_date || "");
     setTeamId(task.team_id || "");
     setIsMilestone(task.is_milestone);
-    setPartsBom(
-      typeof (task as any).parts_bom === 'string' ? JSON.parse((task as any).parts_bom || '[]') : ((task as any).parts_bom || [])
-    );
     
     // Load design stages
     const designState: Record<string, boolean> = {};
@@ -220,7 +214,6 @@ export const EditTaskDialog = ({
         end_date: endDate || null,
         team_id: teamId || null,
         is_milestone: isMilestone,
-        parts_bom: JSON.stringify(partsBom),
         part_number: partNumber || null,
         vendor_name: vendorName || null,
         item_number: itemNumber || null,
@@ -498,73 +491,6 @@ export const EditTaskDialog = ({
                 />
               </div>
 
-              <div className="border-t pt-4">
-                <div className="flex items-center justify-between mb-3">
-                  <h3 className="font-semibold">Bill of Materials (BOM)</h3>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    onClick={() => setPartsBom([...partsBom, { name: "", quantity: 1, cost: 0, supplier: "" }])}
-                  >
-                    Add Part
-                  </Button>
-                </div>
-                
-                {partsBom.map((part, index) => (
-                  <div key={index} className="grid grid-cols-5 gap-2 mb-2">
-                    <Input
-                      placeholder="Part name"
-                      value={part.name}
-                      onChange={(e) => {
-                        const updated = [...partsBom];
-                        updated[index].name = e.target.value;
-                        setPartsBom(updated);
-                      }}
-                    />
-                    <Input
-                      type="number"
-                      placeholder="Qty"
-                      value={part.quantity}
-                      onChange={(e) => {
-                        const updated = [...partsBom];
-                        updated[index].quantity = Number(e.target.value);
-                        setPartsBom(updated);
-                      }}
-                    />
-                    <Input
-                      type="number"
-                      placeholder="Cost"
-                      value={part.cost}
-                      onChange={(e) => {
-                        const updated = [...partsBom];
-                        updated[index].cost = Number(e.target.value);
-                        setPartsBom(updated);
-                      }}
-                    />
-                    <Input
-                      placeholder="Supplier"
-                      value={part.supplier}
-                      onChange={(e) => {
-                        const updated = [...partsBom];
-                        updated[index].supplier = e.target.value;
-                        setPartsBom(updated);
-                      }}
-                    />
-                    <Button
-                      type="button"
-                      variant="destructive"
-                      size="sm"
-                      onClick={() => {
-                        const updated = partsBom.filter((_, i) => i !== index);
-                        setPartsBom(updated);
-                      }}
-                    >
-                      Remove
-                    </Button>
-                  </div>
-                ))}
-              </div>
             </TabsContent>
 
             <TabsContent value="design" className="space-y-4 mt-4">

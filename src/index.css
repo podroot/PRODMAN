@@ -8,115 +8,109 @@ All colors MUST be HSL.
 
 @layer base {
   :root {
-    --background: 218 25% 97%;
-    --foreground: 220 15% 15%;
+    --background: 220 20% 97%;
+    --foreground: 220 15% 12%;
 
     --card: 0 0% 100%;
-    --card-foreground: 220 15% 15%;
+    --card-foreground: 220 15% 12%;
 
     --popover: 0 0% 100%;
-    --popover-foreground: 220 15% 15%;
+    --popover-foreground: 220 15% 12%;
 
-    --primary: 260 85% 55%;
+    --primary: 252 85% 60%;
     --primary-foreground: 0 0% 100%;
 
-    --secondary: 175 70% 45%;
+    --secondary: 172 66% 50%;
     --secondary-foreground: 0 0% 100%;
 
-    --muted: 218 20% 92%;
+    --muted: 220 15% 92%;
     --muted-foreground: 220 9% 46%;
 
-    --accent: 30 95% 55%;
+    --accent: 32 98% 60%;
     --accent-foreground: 0 0% 100%;
 
-    --destructive: 0 75% 55%;
+    --destructive: 0 72% 51%;
     --destructive-foreground: 0 0% 100%;
 
-    --border: 218 20% 85%;
-    --input: 218 20% 90%;
-    --ring: 260 85% 55%;
+    --border: 220 15% 88%;
+    --input: 220 15% 92%;
+    --ring: 252 85% 60%;
 
-    --success: 145 70% 45%;
+    --success: 152 69% 45%;
     --success-foreground: 0 0% 100%;
 
-    --warning: 30 95% 55%;
+    --warning: 38 92% 50%;
     --warning-foreground: 0 0% 100%;
 
-    --info: 205 85% 52%;
+    --info: 199 89% 48%;
     --info-foreground: 0 0% 100%;
 
-    /* DMT Colors */
-    --design: 260 85% 55%;
+    /* DMT Colors - vibrant & distinct */
+    --design: 252 85% 60%;
     --design-foreground: 0 0% 100%;
-    --manufacture: 175 70% 45%;
+    --manufacture: 172 66% 50%;
     --manufacture-foreground: 0 0% 100%;
-    --test: 30 95% 55%;
+    --test: 32 98% 55%;
     --test-foreground: 0 0% 100%;
 
-    --radius: 0.5rem;
+    --radius: 0.75rem;
 
     --sidebar-background: 0 0% 98%;
-
     --sidebar-foreground: 240 5.3% 26.1%;
-
     --sidebar-primary: 240 5.9% 10%;
-
     --sidebar-primary-foreground: 0 0% 98%;
-
     --sidebar-accent: 240 4.8% 95.9%;
-
     --sidebar-accent-foreground: 240 5.9% 10%;
-
     --sidebar-border: 220 13% 91%;
-
     --sidebar-ring: 217.2 91.2% 59.8%;
   }
 
   .dark {
-    --background: 222 50% 10%;
+    --background: 224 50% 8%;
     --foreground: 210 40% 98%;
 
-    --card: 220 45% 15%;
+    --card: 224 45% 12%;
     --card-foreground: 210 40% 98%;
 
-    --popover: 220 45% 15%;
+    --popover: 224 45% 12%;
     --popover-foreground: 210 40% 98%;
 
-    --primary: 260 85% 60%;
-    --primary-foreground: 222 50% 10%;
+    --primary: 252 85% 65%;
+    --primary-foreground: 224 50% 8%;
 
-    --secondary: 175 70% 45%;
+    --secondary: 172 66% 55%;
     --secondary-foreground: 0 0% 100%;
 
-    --muted: 220 40% 18%;
+    --muted: 224 35% 16%;
     --muted-foreground: 215 20% 65%;
 
-    --accent: 30 95% 55%;
-    --accent-foreground: 222 50% 10%;
+    --accent: 32 98% 55%;
+    --accent-foreground: 224 50% 8%;
 
-    --destructive: 0 65% 40%;
+    --destructive: 0 62% 45%;
     --destructive-foreground: 210 40% 98%;
 
-    --border: 220 40% 22%;
-    --input: 220 40% 22%;
-    --ring: 260 85% 60%;
+    --border: 224 35% 20%;
+    --input: 224 35% 18%;
+    --ring: 252 85% 65%;
 
-    --success: 145 70% 45%;
+    --success: 152 69% 50%;
     --success-foreground: 0 0% 100%;
 
-    --warning: 30 95% 55%;
-    --warning-foreground: 222 50% 10%;
+    --warning: 38 92% 55%;
+    --warning-foreground: 224 50% 8%;
 
-    --info: 205 85% 52%;
+    --info: 199 89% 55%;
     --info-foreground: 0 0% 100%;
 
-    /* DMT Colors */
-    --design: 260 85% 60%;
+    /* DMT Colors - dark mode */
+    --design: 252 85% 65%;
     --design-foreground: 0 0% 100%;
-    --manufacture: 175 70% 50%;
+    --manufacture: 172 66% 55%;
     --manufacture-foreground: 0 0% 100%;
-    --test: 30 95% 60%;
+    --test: 32 98% 60%;
     --test-foreground: 0 0% 100%;
+
     --sidebar-background: 240 5.9% 10%;
     --sidebar-foreground: 240 4.8% 95.9%;
     --sidebar-primary: 224.3 76.3% 48%;
@@ -133,7 +127,165 @@ All colors MUST be HSL.
     @apply border-border;
   }
 
-  body {
-    @apply bg-background text-foreground;
+  html {
+    scroll-behavior: smooth;
   }
+
+  body {
+    @apply bg-background text-foreground antialiased;
+    font-feature-settings: "rlig" 1, "calt" 1;
+  }
+
+  /* Selection color */
+  ::selection {
+    @apply bg-primary/20 text-foreground;
+  }
+}
+
+@layer utilities {
+  /* Smooth gradient backgrounds */
+  .bg-gradient-subtle {
+    background: linear-gradient(
+      135deg,
+      hsl(var(--background)) 0%,
+      hsl(var(--muted)) 50%,
+      hsl(var(--background)) 100%
+    );
+  }
+
+  .bg-gradient-mesh {
+    background-color: hsl(var(--background));
+    background-image: 
+      radial-gradient(at 40% 20%, hsl(var(--primary) / 0.08) 0px, transparent 50%),
+      radial-gradient(at 80% 0%, hsl(var(--secondary) / 0.06) 0px, transparent 50%),
+      radial-gradient(at 0% 50%, hsl(var(--accent) / 0.05) 0px, transparent 50%),
+      radial-gradient(at 80% 50%, hsl(var(--info) / 0.05) 0px, transparent 50%),
+      radial-gradient(at 0% 100%, hsl(var(--primary) / 0.05) 0px, transparent 50%);
+  }
+
+  /* Glass effect */
+  .glass {
+    @apply backdrop-blur-md bg-background/80;
+  }
+
+  /* Shimmer animation */
+  .shimmer {
+    background: linear-gradient(
+      90deg,
+      hsl(var(--muted)) 0%,
+      hsl(var(--background)) 50%,
+      hsl(var(--muted)) 100%
+    );
+    background-size: 200% 100%;
+    animation: shimmer 1.5s infinite;
+  }
+
+  @keyframes shimmer {
+    0% { background-position: -200% 0; }
+    100% { background-position: 200% 0; }
+  }
+
+  /* Fade in animation */
+  .animate-fade-in {
+    animation: fadeIn 0.3s ease-out;
+  }
+
+  @keyframes fadeIn {
+    from { opacity: 0; transform: translateY(8px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  /* Slide up animation */
+  .animate-slide-up {
+    animation: slideUp 0.4s ease-out;
+  }
+
+  @keyframes slideUp {
+    from { opacity: 0; transform: translateY(16px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  /* Scale animation */
+  .animate-scale-in {
+    animation: scaleIn 0.2s ease-out;
+  }
+
+  @keyframes scaleIn {
+    from { opacity: 0; transform: scale(0.95); }
+    to { opacity: 1; transform: scale(1); }
+  }
+
+  /* Hover lift effect */
+  .hover-lift {
+    @apply transition-all duration-300 ease-out;
+  }
+
+  .hover-lift:hover {
+    @apply -translate-y-1 shadow-lg;
+  }
+
+  /* Card with glow on hover */
+  .card-glow {
+    @apply transition-all duration-300;
+  }
+
+  .card-glow:hover {
+    box-shadow: 
+      0 10px 40px -10px hsl(var(--primary) / 0.2),
+      0 4px 12px -2px hsl(var(--foreground) / 0.08);
+  }
+
+  /* Gradient border */
+  .gradient-border {
+    position: relative;
+  }
+
+  .gradient-border::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    padding: 1px;
+    background: linear-gradient(135deg, hsl(var(--primary)), hsl(var(--secondary)));
+    -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+    -webkit-mask-composite: xor;
+    mask-composite: exclude;
+    pointer-events: none;
+  }
+
+  /* Text gradient */
+  .text-gradient {
+    @apply bg-clip-text text-transparent;
+    background-image: linear-gradient(135deg, hsl(var(--primary)), hsl(var(--secondary)));
+  }
+
+  /* Stagger animation delays */
+  .stagger-1 { animation-delay: 0.05s; }
+  .stagger-2 { animation-delay: 0.1s; }
+  .stagger-3 { animation-delay: 0.15s; }
+  .stagger-4 { animation-delay: 0.2s; }
+  .stagger-5 { animation-delay: 0.25s; }
+}
+
+/* Scrollbar styling */
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+
+::-webkit-scrollbar-track {
+  @apply bg-muted/30 rounded-full;
+}
+
+::-webkit-scrollbar-thumb {
+  @apply bg-muted-foreground/20 rounded-full transition-colors;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  @apply bg-muted-foreground/30;
+}
+
+/* Focus visible styles */
+:focus-visible {
+  @apply outline-none ring-2 ring-ring ring-offset-2 ring-offset-background;
 }

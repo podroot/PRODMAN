@@ -56,56 +56,68 @@ interface Task {
 }
 
 const stages = [
-  { id: "not-started", label: "Not Started", progressRange: [0, 0], targetProgress: 0 },
-  { id: "in-progress", label: "In Progress", progressRange: [1, 49], targetProgress: 25 },
-  { id: "half-done", label: "Half Done", progressRange: [50, 79], targetProgress: 50 },
-  { id: "almost-done", label: "Almost Done", progressRange: [80, 99], targetProgress: 90 },
-  { id: "completed", label: "Completed", progressRange: [100, 100], targetProgress: 100 },
+  { id: "not-started", label: "Not Started", progressRange: [0, 0], targetProgress: 0, color: "bg-slate-500" },
+  { id: "in-progress", label: "In Progress", progressRange: [1, 49], targetProgress: 25, color: "bg-blue-500" },
+  { id: "half-done", label: "Half Done", progressRange: [50, 79], targetProgress: 50, color: "bg-amber-500" },
+  { id: "almost-done", label: "Almost Done", progressRange: [80, 99], targetProgress: 90, color: "bg-violet-500" },
+  { id: "completed", label: "Completed", progressRange: [100, 100], targetProgress: 100, color: "bg-emerald-500" },
 ];
 
 const DMTMiniProgress = ({ task }: { task: Task }) => (
   <TooltipProvider>
-    <div className="flex items-center gap-1 mt-2">
+    <div className="flex items-center gap-2 mt-3">
       <Tooltip>
         <TooltipTrigger asChild>
-          <div className="flex-1 h-1.5 bg-design/20 rounded-full overflow-hidden">
-            <div 
-              className="h-full bg-design transition-all" 
-              style={{ width: `${task.design_progress || 0}%` }} 
-            />
+          <div className="flex-1">
+            <div className="flex items-center gap-1 mb-1">
+              <Paintbrush className="h-3 w-3 text-design" />
+              <span className="text-[10px] text-muted-foreground">{task.design_progress || 0}%</span>
+            </div>
+            <div className="h-1.5 bg-design/20 rounded-full overflow-hidden">
+              <div 
+                className="h-full bg-design transition-all duration-500" 
+                style={{ width: `${task.design_progress || 0}%` }} 
+              />
+            </div>
           </div>
         </TooltipTrigger>
-        <TooltipContent className="flex items-center gap-1">
-          <Paintbrush className="h-3 w-3" /> Design: {task.design_progress || 0}%
-        </TooltipContent>
+        <TooltipContent>Design: {task.design_progress || 0}%</TooltipContent>
       </Tooltip>
       
       <Tooltip>
         <TooltipTrigger asChild>
-          <div className="flex-1 h-1.5 bg-manufacture/20 rounded-full overflow-hidden">
-            <div 
-              className="h-full bg-manufacture transition-all" 
-              style={{ width: `${task.manufacture_progress || 0}%` }} 
-            />
+          <div className="flex-1">
+            <div className="flex items-center gap-1 mb-1">
+              <Factory className="h-3 w-3 text-manufacture" />
+              <span className="text-[10px] text-muted-foreground">{task.manufacture_progress || 0}%</span>
+            </div>
+            <div className="h-1.5 bg-manufacture/20 rounded-full overflow-hidden">
+              <div 
+                className="h-full bg-manufacture transition-all duration-500" 
+                style={{ width: `${task.manufacture_progress || 0}%` }} 
+              />
+            </div>
           </div>
         </TooltipTrigger>
-        <TooltipContent className="flex items-center gap-1">
-          <Factory className="h-3 w-3" /> Manufacture: {task.manufacture_progress || 0}%
-        </TooltipContent>
+        <TooltipContent>Manufacture: {task.manufacture_progress || 0}%</TooltipContent>
       </Tooltip>
       
       <Tooltip>
         <TooltipTrigger asChild>
-          <div className="flex-1 h-1.5 bg-test/20 rounded-full overflow-hidden">
-            <div 
-              className="h-full bg-test transition-all" 
-              style={{ width: `${task.test_progress || 0}%` }} 
-            />
+          <div className="flex-1">
+            <div className="flex items-center gap-1 mb-1">
+              <FlaskConical className="h-3 w-3 text-test" />
+              <span className="text-[10px] text-muted-foreground">{task.test_progress || 0}%</span>
+            </div>
+            <div className="h-1.5 bg-test/20 rounded-full overflow-hidden">
+              <div 
+                className="h-full bg-test transition-all duration-500" 
+                style={{ width: `${task.test_progress || 0}%` }} 
+              />
+            </div>
           </div>
         </TooltipTrigger>
-        <TooltipContent className="flex items-center gap-1">
-          <FlaskConical className="h-3 w-3" /> Test: {task.test_progress || 0}%
-        </TooltipContent>
+        <TooltipContent>Test: {task.test_progress || 0}%</TooltipContent>
       </Tooltip>
     </div>
   </TooltipProvider>
@@ -131,49 +143,55 @@ const TaskCard = ({ task, onClick }: { task: Task; onClick: () => void }) => {
     <Card
       ref={setNodeRef}
       style={style}
-      className="cursor-pointer hover:shadow-md transition-shadow group"
+      className="cursor-pointer hover:shadow-lg hover:-translate-y-1 transition-all duration-300 group border-border/50 bg-card"
       onClick={onClick}
     >
-      <CardHeader className="p-3 pb-2">
+      <CardHeader className="p-4 pb-3">
         <CardTitle className="text-sm flex items-center gap-2">
           <div
             {...attributes}
             {...listeners}
-            className="cursor-grab active:cursor-grabbing opacity-0 group-hover:opacity-100 transition-opacity"
+            className="cursor-grab active:cursor-grabbing opacity-0 group-hover:opacity-100 transition-opacity -ml-1"
             onClick={(e) => e.stopPropagation()}
           >
             <GripVertical className="h-4 w-4 text-muted-foreground" />
           </div>
           {task.is_milestone && (
-            <Diamond className="h-3 w-3 text-warning fill-warning flex-shrink-0" />
+            <div className="w-6 h-6 rounded-md bg-warning/10 flex items-center justify-center">
+              <Diamond className="h-3 w-3 text-warning fill-warning" />
+            </div>
           )}
-          <span className="truncate">{task.name}</span>
+          <span className="truncate font-medium">{task.name}</span>
         </CardTitle>
       </CardHeader>
-      <CardContent className="p-3 pt-0 space-y-2">
+      <CardContent className="p-4 pt-0 space-y-3">
         {task.description && (
-          <p className="text-xs text-muted-foreground line-clamp-2">
+          <p className="text-xs text-muted-foreground line-clamp-2 leading-relaxed">
             {task.description}
           </p>
         )}
         
-        <div className="flex items-center gap-2">
-          <Progress value={task.progress} className="h-1.5 flex-1" />
-          <span className="text-xs font-medium">{task.progress}%</span>
+        <div className="flex items-center gap-3">
+          <Progress value={task.progress} className="h-2 flex-1" />
+          <span className="text-xs font-semibold w-10 text-right">{task.progress}%</span>
         </div>
 
         <DMTMiniProgress task={task} />
 
-        <div className="flex items-center justify-between text-xs text-muted-foreground">
-          {task.assignee && (
-            <div className="flex items-center gap-1">
-              <User className="h-3 w-3" />
-              <span className="truncate">{task.assignee}</span>
+        <div className="flex items-center justify-between pt-2 border-t border-border/50">
+          {task.assignee ? (
+            <div className="flex items-center gap-2">
+              <div className="w-6 h-6 rounded-full bg-primary/10 flex items-center justify-center">
+                <User className="h-3 w-3 text-primary" />
+              </div>
+              <span className="text-xs font-medium truncate max-w-[80px]">{task.assignee}</span>
             </div>
+          ) : (
+            <div />
           )}
           
           {task.end_date && (
-            <div className="flex items-center gap-1">
+            <div className="flex items-center gap-1 text-xs text-muted-foreground">
               <Calendar className="h-3 w-3" />
               <span>{format(new Date(task.end_date), "MMM d")}</span>
             </div>
@@ -256,7 +274,6 @@ export const KanbanView = ({ projectId }: KanbanViewProps) => {
     const activeTaskId = active.id as string;
     const overId = over.id as string;
 
-    // Check if dropped over a stage
     const targetStage = stages.find(s => s.id === overId);
     if (targetStage) {
       const currentStage = findStageByTaskId(activeTaskId);
@@ -269,7 +286,6 @@ export const KanbanView = ({ projectId }: KanbanViewProps) => {
       return;
     }
 
-    // Dropped over another task - find which stage it belongs to
     const overTask = tasks.find(t => t.id === overId);
     if (overTask) {
       const overStage = findStageByTaskId(overId);
@@ -285,16 +301,22 @@ export const KanbanView = ({ projectId }: KanbanViewProps) => {
 
   if (isLoading) {
     return (
-      <div className="flex items-center justify-center py-12">
-        <div className="text-muted-foreground">Loading tasks...</div>
+      <div className="flex flex-col items-center justify-center py-20 gap-4">
+        <div className="w-16 h-16 rounded-2xl bg-muted shimmer" />
+        <div className="text-muted-foreground">Loading board...</div>
       </div>
     );
   }
 
   return (
-    <div className="space-y-4">
-      <h2 className="text-xl font-semibold">Kanban Board</h2>
-      <p className="text-sm text-muted-foreground">Drag tasks between columns to update progress. Click a task to edit.</p>
+    <div className="space-y-6">
+      {/* Header */}
+      <div>
+        <h2 className="text-2xl font-bold">Kanban Board</h2>
+        <p className="text-muted-foreground mt-1">
+          Drag tasks between columns to update progress. Click a task to edit.
+        </p>
+      </div>
       
       <DndContext
         sensors={sensors}
@@ -302,37 +324,56 @@ export const KanbanView = ({ projectId }: KanbanViewProps) => {
         onDragStart={handleDragStart}
         onDragEnd={handleDragEnd}
       >
-        <div className="grid grid-cols-1 md:grid-cols-3 lg:grid-cols-5 gap-4">
-          {stages.map(stage => {
+        <div className="grid grid-cols-1 md:grid-cols-3 lg:grid-cols-5 gap-6">
+          {stages.map((stage, stageIdx) => {
             const stageTasks = getTasksByStage(stage.progressRange);
             
             return (
-              <div key={stage.id} className="space-y-3">
-                <div className="flex items-center justify-between px-2">
-                  <h3 className="font-semibold text-sm">{stage.label}</h3>
-                  <Badge variant="secondary">{stageTasks.length}</Badge>
+              <div 
+                key={stage.id} 
+                className="space-y-4 animate-fade-in"
+                style={{ animationDelay: `${stageIdx * 0.05}s` }}
+              >
+                {/* Column Header */}
+                <div className="flex items-center justify-between px-1">
+                  <div className="flex items-center gap-2">
+                    <div className={`w-3 h-3 rounded-full ${stage.color}`} />
+                    <h3 className="font-semibold">{stage.label}</h3>
+                  </div>
+                  <Badge variant="secondary" className="font-semibold">
+                    {stageTasks.length}
+                  </Badge>
                 </div>
                 
+                {/* Column Content */}
                 <SortableContext
                   items={stageTasks.map(t => t.id)}
                   strategy={verticalListSortingStrategy}
                   id={stage.id}
                 >
                   <div
-                    className="space-y-2 min-h-[200px] bg-muted/30 rounded-lg p-2 transition-colors"
+                    className="space-y-3 min-h-[300px] bg-muted/30 rounded-2xl p-4 transition-colors border border-border/30"
                     data-stage={stage.id}
                   >
-                    {stageTasks.map(task => (
-                      <TaskCard
+                    {stageTasks.map((task, idx) => (
+                      <div 
                         key={task.id}
-                        task={task}
-                        onClick={() => setEditingTask(task)}
-                      />
+                        className="animate-scale-in"
+                        style={{ animationDelay: `${idx * 0.03}s` }}
+                      >
+                        <TaskCard
+                          task={task}
+                          onClick={() => setEditingTask(task)}
+                        />
+                      </div>
                     ))}
                     
                     {stageTasks.length === 0 && (
-                      <div className="text-center py-8 text-sm text-muted-foreground border-2 border-dashed border-muted rounded-lg">
-                        Drop tasks here
+                      <div className="flex flex-col items-center justify-center py-12 text-center border-2 border-dashed border-border/50 rounded-xl">
+                        <div className={`w-10 h-10 rounded-xl ${stage.color}/10 flex items-center justify-center mb-2`}>
+                          <div className={`w-3 h-3 rounded-full ${stage.color}`} />
+                        </div>
+                        <span className="text-sm text-muted-foreground">Drop tasks here</span>
                       </div>
                     )}
                   </div>
@@ -344,8 +385,8 @@ export const KanbanView = ({ projectId }: KanbanViewProps) => {
 
         <DragOverlay>
           {activeTask && (
-            <Card className="cursor-grabbing shadow-lg rotate-3">
-              <CardHeader className="p-3 pb-2">
+            <Card className="cursor-grabbing shadow-2xl rotate-3 border-primary/50">
+              <CardHeader className="p-4 pb-2">
                 <CardTitle className="text-sm flex items-center gap-2">
                   {activeTask.is_milestone && (
                     <Diamond className="h-3 w-3 text-warning fill-warning" />
@@ -353,10 +394,10 @@ export const KanbanView = ({ projectId }: KanbanViewProps) => {
                   <span className="truncate">{activeTask.name}</span>
                 </CardTitle>
               </CardHeader>
-              <CardContent className="p-3 pt-0">
+              <CardContent className="p-4 pt-0">
                 <div className="flex items-center gap-2">
-                  <Progress value={activeTask.progress} className="h-1.5 flex-1" />
-                  <span className="text-xs font-medium">{activeTask.progress}%</span>
+                  <Progress value={activeTask.progress} className="h-2 flex-1" />
+                  <span className="text-xs font-semibold">{activeTask.progress}%</span>
                 </div>
               </CardContent>
             </Card>

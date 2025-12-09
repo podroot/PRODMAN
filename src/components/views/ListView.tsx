@@ -113,34 +113,24 @@ export const ListView = ({ projectId }: ListViewProps) => {
     setExpandedTasks(newExpanded);
   };
 
-  // Calculate quantity from BOM
-  const getQuantity = (task: Task) => {
-    if (!task.parts_bom) return null;
-    try {
-      const bom = typeof task.parts_bom === 'string' ? JSON.parse(task.parts_bom) : task.parts_bom;
-      if (Array.isArray(bom)) {
-        return bom.reduce((sum: number, part: any) => sum + (part.quantity || 0), 0);
-      }
-    } catch {
-      return null;
-    }
-    return null;
-  };
-
   const DMTMiniProgress = ({ task }: { task: Task }) => (
     <TooltipProvider>
-      <div className="flex items-center gap-2">
+      <div className="flex items-center gap-3">
         <Tooltip>
           <TooltipTrigger asChild>
-            <div className="flex items-center gap-1">
-              <Paintbrush className="h-3 w-3 text-design" />
-              <div className="w-12 h-1.5 bg-design/20 rounded-full overflow-hidden">
-                <div 
-                  className="h-full bg-design transition-all"
-                  style={{ width: `${task.design_progress || 0}%` }}
-                />
+            <div className="flex items-center gap-2">
+              <div className="w-8 h-8 rounded-lg bg-design/10 flex items-center justify-center">
+                <Paintbrush className="h-4 w-4 text-design" />
               </div>
-              <span className="text-xs text-design font-medium w-8">{task.design_progress || 0}%</span>
+              <div className="w-20">
+                <div className="h-2 bg-design/20 rounded-full overflow-hidden">
+                  <div 
+                    className="h-full bg-design transition-all duration-500 ease-out"
+                    style={{ width: `${task.design_progress || 0}%` }}
+                  />
+                </div>
+                <span className="text-xs text-muted-foreground mt-0.5 block">{task.design_progress || 0}%</span>
+              </div>
             </div>
           </TooltipTrigger>
           <TooltipContent>Design Progress</TooltipContent>
@@ -148,15 +138,19 @@ export const ListView = ({ projectId }: ListViewProps) => {
         
         <Tooltip>
           <TooltipTrigger asChild>
-            <div className="flex items-center gap-1">
-              <Factory className="h-3 w-3 text-manufacture" />
-              <div className="w-12 h-1.5 bg-manufacture/20 rounded-full overflow-hidden">
-                <div 
-                  className="h-full bg-manufacture transition-all"
-                  style={{ width: `${task.manufacture_progress || 0}%` }}
-                />
+            <div className="flex items-center gap-2">
+              <div className="w-8 h-8 rounded-lg bg-manufacture/10 flex items-center justify-center">
+                <Factory className="h-4 w-4 text-manufacture" />
               </div>
-              <span className="text-xs text-manufacture font-medium w-8">{task.manufacture_progress || 0}%</span>
+              <div className="w-20">
+                <div className="h-2 bg-manufacture/20 rounded-full overflow-hidden">
+                  <div 
+                    className="h-full bg-manufacture transition-all duration-500 ease-out"
+                    style={{ width: `${task.manufacture_progress || 0}%` }}
+                  />
+                </div>
+                <span className="text-xs text-muted-foreground mt-0.5 block">{task.manufacture_progress || 0}%</span>
+              </div>
             </div>
           </TooltipTrigger>
           <TooltipContent>Manufacture Progress</TooltipContent>
@@ -164,15 +158,19 @@ export const ListView = ({ projectId }: ListViewProps) => {
         
         <Tooltip>
           <TooltipTrigger asChild>
-            <div className="flex items-center gap-1">
-              <FlaskConical className="h-3 w-3 text-test" />
-              <div className="w-12 h-1.5 bg-test/20 rounded-full overflow-hidden">
-                <div 
-                  className="h-full bg-test transition-all"
-                  style={{ width: `${task.test_progress || 0}%` }}
-                />
+            <div className="flex items-center gap-2">
+              <div className="w-8 h-8 rounded-lg bg-test/10 flex items-center justify-center">
+                <FlaskConical className="h-4 w-4 text-test" />
               </div>
-              <span className="text-xs text-test font-medium w-8">{task.test_progress || 0}%</span>
+              <div className="w-20">
+                <div className="h-2 bg-test/20 rounded-full overflow-hidden">
+                  <div 
+                    className="h-full bg-test transition-all duration-500 ease-out"
+                    style={{ width: `${task.test_progress || 0}%` }}
+                  />
+                </div>
+                <span className="text-xs text-muted-foreground mt-0.5 block">{task.test_progress || 0}%</span>
+              </div>
             </div>
           </TooltipTrigger>
           <TooltipContent>Test Progress</TooltipContent>
@@ -181,72 +179,79 @@ export const ListView = ({ projectId }: ListViewProps) => {
     </TooltipProvider>
   );
 
-  const renderTask = (task: Task, level: number = 0) => {
+  const renderTask = (task: Task, level: number = 0, index: number = 0) => {
     const hasChildren = task.children && task.children.length > 0;
     const isExpanded = expandedTasks.has(task.id);
-    const quantity = getQuantity(task);
 
     return (
-      <div key={task.id}>
+      <div key={task.id} className="animate-fade-in" style={{ animationDelay: `${index * 0.03}s` }}>
         <div
-          className="flex items-center gap-3 p-3 hover:bg-muted/50 transition-colors border-b group cursor-pointer"
-          style={{ paddingLeft: `${level * 1.5 + 0.75}rem` }}
+          className={`
+            flex items-center gap-4 p-5 
+            hover:bg-muted/50 transition-all duration-200 
+            border-b border-border/50 group cursor-pointer
+            ${level === 0 ? 'bg-card' : 'bg-card/50'}
+          `}
+          style={{ paddingLeft: `${level * 2 + 1.5}rem` }}
           onClick={() => setSelectedTask(task)}
         >
           {/* Expand/Collapse button */}
-          <div className="w-6 flex-shrink-0">
+          <div className="w-8 flex-shrink-0">
             {hasChildren ? (
               <Button
                 variant="ghost"
                 size="sm"
-                className="h-6 w-6 p-0"
+                className="h-8 w-8 p-0 rounded-lg hover:bg-primary/10"
                 onClick={(e) => toggleExpand(task.id, e)}
               >
                 {isExpanded ? (
-                  <ChevronDown className="h-4 w-4" />
+                  <ChevronDown className="h-4 w-4 text-primary" />
                 ) : (
                   <ChevronRight className="h-4 w-4" />
                 )}
               </Button>
             ) : (
-              <div className="w-6" />
+              <div className="w-8 h-8 rounded-lg bg-muted/30" />
             )}
           </div>
 
+          {/* Milestone indicator */}
           {task.is_milestone && (
-            <Diamond className="h-4 w-4 text-warning fill-warning flex-shrink-0" />
+            <div className="w-10 h-10 rounded-xl bg-warning/10 flex items-center justify-center flex-shrink-0">
+              <Diamond className="h-5 w-5 text-warning fill-warning" />
+            </div>
           )}
 
-          {/* Name + Quantity */}
+          {/* Task Info */}
           <div className="flex-1 min-w-0">
-            <div className="flex items-center gap-2">
-              <span className="font-medium truncate">{task.name}</span>
-              {quantity !== null && quantity > 0 && (
-                <Badge variant="secondary" className="text-xs">
-                  Qty: {quantity}
-                </Badge>
-              )}
+            <div className="flex items-center gap-3 mb-1">
+              <span className="font-semibold text-base truncate">{task.name}</span>
               {hasChildren && (
-                <Badge variant="outline" className="text-xs">
+                <Badge variant="secondary" className="text-xs font-medium">
                   {task.children!.length} subtask{task.children!.length !== 1 ? 's' : ''}
                 </Badge>
               )}
             </div>
+            {task.description && (
+              <p className="text-sm text-muted-foreground truncate max-w-md">
+                {task.description}
+              </p>
+            )}
           </div>
 
-          {/* DMT Progress Bars */}
+          {/* DMT Progress */}
           <DMTMiniProgress task={task} />
 
-          {/* Dates - show end date for milestones, date range for regular tasks */}
+          {/* Dates */}
           {task.is_milestone && task.end_date ? (
-            <div className="flex items-center gap-1 text-xs text-warning flex-shrink-0">
-              <Calendar className="h-3 w-3" />
-              <span>{format(new Date(task.end_date), "MMM d, yyyy")}</span>
+            <div className="flex items-center gap-2 px-3 py-2 rounded-lg bg-warning/10 text-warning flex-shrink-0">
+              <Calendar className="h-4 w-4" />
+              <span className="text-sm font-medium">{format(new Date(task.end_date), "MMM d, yyyy")}</span>
             </div>
           ) : task.start_date && task.end_date ? (
-            <div className="flex items-center gap-1 text-xs text-muted-foreground flex-shrink-0">
-              <Calendar className="h-3 w-3" />
-              <span>
+            <div className="flex items-center gap-2 px-3 py-2 rounded-lg bg-muted/50 text-muted-foreground flex-shrink-0">
+              <Calendar className="h-4 w-4" />
+              <span className="text-sm">
                 {format(new Date(task.start_date), "MMM d")} - {format(new Date(task.end_date), "MMM d")}
               </span>
             </div>
@@ -254,23 +259,29 @@ export const ListView = ({ projectId }: ListViewProps) => {
 
           {/* Assignee */}
           {task.assignee && (
-            <Badge variant="outline" className="gap-1 flex-shrink-0">
-              <User className="h-3 w-3" />
-              {task.assignee}
-            </Badge>
+            <div className="flex items-center gap-2 px-3 py-2 rounded-lg bg-primary/5 border border-primary/20 flex-shrink-0">
+              <div className="w-6 h-6 rounded-full bg-primary/20 flex items-center justify-center">
+                <User className="h-3 w-3 text-primary" />
+              </div>
+              <span className="text-sm font-medium">{task.assignee}</span>
+            </div>
           )}
 
-          {/* 3-dot menu */}
+          {/* Menu */}
           <div onClick={(e) => e.stopPropagation()}>
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <Button variant="ghost" size="sm" className="h-8 w-8 p-0">
+                <Button 
+                  variant="ghost" 
+                  size="sm" 
+                  className="h-10 w-10 p-0 opacity-0 group-hover:opacity-100 transition-opacity rounded-lg"
+                >
                   <MoreHorizontal className="h-4 w-4" />
                 </Button>
               </DropdownMenuTrigger>
-              <DropdownMenuContent align="end" className="bg-popover">
+              <DropdownMenuContent align="end" className="w-48">
                 <DropdownMenuItem onClick={() => setSelectedTask(task)}>
-                  Edit
+                  Edit Task
                 </DropdownMenuItem>
                 <DropdownMenuItem onClick={() => {
                   setParentTaskId(task.id);
@@ -280,18 +291,19 @@ export const ListView = ({ projectId }: ListViewProps) => {
                 </DropdownMenuItem>
                 <DropdownMenuItem 
                   onClick={() => deleteTask.mutate(task.id)}
-                  className="text-destructive"
+                  className="text-destructive focus:text-destructive"
                 >
-                  Delete
+                  Delete Task
                 </DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
           </div>
         </div>
 
+        {/* Children */}
         {isExpanded && hasChildren && (
-          <div>
-            {task.children!.map(child => renderTask(child, level + 1))}
+          <div className="bg-muted/20">
+            {task.children!.map((child, idx) => renderTask(child, level + 1, idx))}
           </div>
         )}
       </div>
@@ -300,42 +312,69 @@ export const ListView = ({ projectId }: ListViewProps) => {
 
   if (isLoading) {
     return (
-      <div className="flex items-center justify-center py-12">
+      <div className="flex flex-col items-center justify-center py-20 gap-4">
+        <div className="w-16 h-16 rounded-2xl bg-muted shimmer" />
         <div className="text-muted-foreground">Loading tasks...</div>
       </div>
     );
   }
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-6">
+      {/* Header */}
       <div className="flex items-center justify-between">
-        <h2 className="text-xl font-semibold">Task List</h2>
-        <Button onClick={() => {
-          setParentTaskId(null);
-          setIsCreateDialogOpen(true);
-        }} className="gap-2">
+        <div>
+          <h2 className="text-2xl font-bold">Task List</h2>
+          <p className="text-muted-foreground mt-1">
+            {tasks.length} root task{tasks.length !== 1 ? 's' : ''} in this project
+          </p>
+        </div>
+        <Button 
+          onClick={() => {
+            setParentTaskId(null);
+            setIsCreateDialogOpen(true);
+          }} 
+          className="gap-2 shadow-lg shadow-primary/25 hover-lift"
+        >
           <Plus className="h-4 w-4" />
           Add Task
         </Button>
       </div>
 
-      <div className="border rounded-lg bg-card overflow-hidden">
+      {/* Task List */}
+      <div className="border rounded-2xl bg-card/50 backdrop-blur-sm overflow-hidden shadow-sm">
         {/* Header row */}
-        <div className="flex items-center gap-3 p-3 bg-muted/50 border-b text-sm font-medium text-muted-foreground">
-          <div className="w-6" />
-          <div className="flex-1">Name</div>
-          <div className="w-[280px] text-center">DMT Progress</div>
-          <div className="w-[100px]">Dates</div>
-          <div className="w-[100px]">Assignee</div>
+        <div className="flex items-center gap-4 p-5 bg-muted/30 border-b text-sm font-medium text-muted-foreground">
           <div className="w-8" />
+          <div className="flex-1">Task Details</div>
+          <div className="w-[340px] text-center">DMT Progress</div>
+          <div className="w-[140px]">Timeline</div>
+          <div className="w-[140px]">Assignee</div>
+          <div className="w-10" />
         </div>
         
         {tasks.length === 0 ? (
-          <div className="text-center py-12 text-muted-foreground">
-            No tasks yet. Create your first task to get started!
+          <div className="flex flex-col items-center justify-center py-20 text-center">
+            <div className="w-20 h-20 rounded-2xl bg-muted/50 flex items-center justify-center mb-4">
+              <Plus className="h-10 w-10 text-muted-foreground/50" />
+            </div>
+            <h3 className="font-semibold text-lg mb-2">No tasks yet</h3>
+            <p className="text-muted-foreground mb-6 max-w-sm">
+              Create your first task to start managing your project
+            </p>
+            <Button 
+              onClick={() => {
+                setParentTaskId(null);
+                setIsCreateDialogOpen(true);
+              }}
+              className="gap-2"
+            >
+              <Plus className="h-4 w-4" />
+              Create First Task
+            </Button>
           </div>
         ) : (
-          tasks.map(task => renderTask(task))
+          tasks.map((task, idx) => renderTask(task, 0, idx))
         )}
       </div>
 
