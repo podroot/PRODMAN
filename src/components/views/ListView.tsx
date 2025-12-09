@@ -237,15 +237,20 @@ export const ListView = ({ projectId }: ListViewProps) => {
           {/* DMT Progress Bars */}
           <DMTMiniProgress task={task} />
 
-          {/* Dates */}
-          {task.start_date && task.end_date && (
+          {/* Dates - show end date for milestones, date range for regular tasks */}
+          {task.is_milestone && task.end_date ? (
+            <div className="flex items-center gap-1 text-xs text-warning flex-shrink-0">
+              <Calendar className="h-3 w-3" />
+              <span>{format(new Date(task.end_date), "MMM d, yyyy")}</span>
+            </div>
+          ) : task.start_date && task.end_date ? (
             <div className="flex items-center gap-1 text-xs text-muted-foreground flex-shrink-0">
               <Calendar className="h-3 w-3" />
               <span>
                 {format(new Date(task.start_date), "MMM d")} - {format(new Date(task.end_date), "MMM d")}
               </span>
             </div>
-          )}
+          ) : null}
 
           {/* Assignee */}
           {task.assignee && (
