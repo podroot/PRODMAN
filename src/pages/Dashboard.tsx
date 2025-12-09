@@ -18,6 +18,7 @@ const Dashboard = () => {
   const [selectedProjectId, setSelectedProjectId] = useState<string | null>(null);
   const [isCreateProjectOpen, setIsCreateProjectOpen] = useState(false);
   const [isExportDialogOpen, setIsExportDialogOpen] = useState(false);
+  const [activeView, setActiveView] = useState("list");
   const { user, logout } = useAuth();
   const navigate = useNavigate();
 
@@ -147,7 +148,7 @@ const Dashboard = () => {
 
           {selectedProjectId && (
             <div className="mt-4">
-              <Tabs defaultValue="list" className="w-full">
+              <Tabs value={activeView} onValueChange={setActiveView} className="w-full">
                 <TabsList className="grid w-full max-w-md grid-cols-4 mx-auto">
                   <TabsTrigger value="list" className="gap-2">
                     <LayoutList className="h-4 w-4" />
@@ -188,7 +189,7 @@ const Dashboard = () => {
             </Button>
           </div>
         ) : (
-          <Tabs defaultValue="list" className="w-full">
+          <Tabs value={activeView} onValueChange={setActiveView} className="w-full">
             <TabsContent value="list" className="mt-0">
               <ListView projectId={selectedProjectId} />
             </TabsContent>
