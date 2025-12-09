@@ -1,18 +1,24 @@
 import { useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
-import { Card, CardContent } from "@/components/ui/card";
-import { Progress } from "@/components/ui/progress";
-import { Badge } from "@/components/ui/badge";
-import { Diamond, User, Pencil, Paintbrush, Factory, FlaskConical } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { EditTaskDialog } from "../dialogs/EditTaskDialog";
+import { Badge } from "@/components/ui/badge";
+import { Diamond, User, ChevronRight, ChevronDown, MoreHorizontal, Paintbrush, Factory, FlaskConical } from "lucide-react";
+import { TaskDetailDialog } from "../dialogs/TaskDetailDialog";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import {
   Tooltip,
   TooltipContent,
   TooltipProvider,
   TooltipTrigger,
 } from "@/components/ui/tooltip";
+import { toast } from "sonner";
+import { CreateTaskDialog } from "../dialogs/CreateTaskDialog";
 
 interface TreeViewProps {
   projectId: string;
@@ -27,11 +33,6 @@ interface Task {
   design_progress?: number;
   manufacture_progress?: number;
   test_progress?: number;
-  ed_stage?: string | null;
-  mes_l1?: string | null;
-  mes_l2?: string | null;
-  mes_l3?: string | null;
-  mes_l4?: string | null;
   is_milestone: boolean;
   parent_id: string | null;
   start_date: string | null;
@@ -39,14 +40,16 @@ interface Task {
   team_id: string | null;
   project_id: string;
   position: number;
+  parts_bom?: any;
   children?: Task[];
 }
 
-// ED Stage options
-const ED_STAGES = ["DES", "SIM", "TES", "I-DEP"];
-
 export const TreeView = ({ projectId }: TreeViewProps) => {
-  const [editingTask, setEditingTask] = useState<Task | null>(null);
+  const [selectedTask, setSelectedTask] = useState<Task | null>(null);
+  const [expandedNodes, setExpandedNodes] = useState<Set<string>>(new Set());
+  const [isCreateDialogOpen, setIsCreateDialogOpen] = useState(false);
+  const [parentTaskId, setParentTaskId] = useState<string | null>(null);
+  const queryClient = useQueryClient();
 
   const { data: tasks = [], isLoading } = useQuery({
     queryKey: ["tasks", projectId],
@@ -85,99 +88,60 @@ export const TreeView = ({ projectId }: TreeViewProps) => {
     return rootTasks;
   };
 
-  // Calculate ED Stage progress
-  const calculateEdProgress = (edStage: string | null | undefined) => {
-    if (!edStage) return 0;
-    const stages = edStage.split(",").map(s => s.trim()).filter(Boolean);
-    return Math.round((stages.length / ED_STAGES.length) * 100);
+  const deleteTask = useMutation({
+    mutationFn: async (taskId: string) => {
+      const { error } = await supabase
+        .from("tasks")
+        .delete()
+        .eq("id", taskId);
+      
+      if (error) throw error;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["tasks", projectId] });
+      toast.success("Task deleted successfully");
+    },
+  });
+
+  const toggleExpand = (taskId: string, e: React.MouseEvent) => {
+    e.stopPropagation();
+    const newExpanded = new Set(expandedNodes);
+    if (newExpanded.has(taskId)) {
+      newExpanded.delete(taskId);
+    } else {
+      newExpanded.add(taskId);
+    }
+    setExpandedNodes(newExpanded);
   };
 
-  // Calculate MES Stage progress
-  const calculateMesProgress = (task: Task) => {
-    let filled = 0;
-    if (task.mes_l1 && task.mes_l1 !== "--") filled++;
-    if (task.mes_l2 && task.mes_l2 !== "--") filled++;
-    if (task.mes_l3 && task.mes_l3 !== "--") filled++;
-    if (task.mes_l4 && task.mes_l4 !== "--") filled++;
-    return Math.round((filled / 4) * 100);
+  // Calculate quantity from BOM
+  const getQuantity = (task: Task) => {
+    if (!task.parts_bom) return null;
+    try {
+      const bom = typeof task.parts_bom === 'string' ? JSON.parse(task.parts_bom) : task.parts_bom;
+      if (Array.isArray(bom)) {
+        return bom.reduce((sum: number, part: any) => sum + (part.quantity || 0), 0);
+      }
+    } catch {
+      return null;
+    }
+    return null;
   };
 
-  const StageProgressBars = ({ task }: { task: Task }) => {
-    const edProgress = calculateEdProgress(task.ed_stage);
-    const mesProgress = calculateMesProgress(task);
-    
-    return (
-      <TooltipProvider>
-        <div className="grid grid-cols-2 gap-3 mt-2 p-2 bg-muted/30 rounded-lg">
-          {/* ED Stage (PLM) */}
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <div className="space-y-1">
-                <div className="flex items-center justify-between text-xs">
-                  <span className="font-medium text-purple-600">ED Stage (PLM)</span>
-                  <span className="text-purple-600">{edProgress}%</span>
-                </div>
-                <div className="h-2 bg-purple-100 rounded-full overflow-hidden">
-                  <div 
-                    className="h-full bg-gradient-to-r from-purple-500 to-purple-600 transition-all"
-                    style={{ width: `${edProgress}%` }}
-                  />
-                </div>
-                <div className="text-xs text-muted-foreground truncate">
-                  {task.ed_stage || "None"}
-                </div>
-              </div>
-            </TooltipTrigger>
-            <TooltipContent>ED Stage: {task.ed_stage || "None"}</TooltipContent>
-          </Tooltip>
-          
-          {/* MES Stage */}
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <div className="space-y-1">
-                <div className="flex items-center justify-between text-xs">
-                  <span className="font-medium text-amber-600">MES Stage</span>
-                  <span className="text-amber-600">{mesProgress}%</span>
-                </div>
-                <div className="h-2 bg-amber-100 rounded-full overflow-hidden">
-                  <div 
-                    className="h-full bg-gradient-to-r from-amber-500 to-amber-600 transition-all"
-                    style={{ width: `${mesProgress}%` }}
-                  />
-                </div>
-                <div className="text-xs text-muted-foreground truncate">
-                  {[task.mes_l1, task.mes_l2, task.mes_l3, task.mes_l4].filter(Boolean).join(" | ") || "None"}
-                </div>
-              </div>
-            </TooltipTrigger>
-            <TooltipContent>
-              <div className="text-xs">
-                <div>L1: {task.mes_l1 || "--"}</div>
-                <div>L2: {task.mes_l2 || "--"}</div>
-                <div>L3: {task.mes_l3 || "--"}</div>
-                <div>L4: {task.mes_l4 || "--"}</div>
-              </div>
-            </TooltipContent>
-          </Tooltip>
-        </div>
-      </TooltipProvider>
-    );
-  };
-
-  const DMTProgressBars = ({ task }: { task: Task }) => (
+  const DMTMiniProgress = ({ task }: { task: Task }) => (
     <TooltipProvider>
-      <div className="grid grid-cols-3 gap-2 mt-3">
+      <div className="flex items-center gap-3 mt-2">
         <Tooltip>
           <TooltipTrigger asChild>
-            <div className="space-y-1">
-              <div className="flex items-center gap-1 text-xs text-design">
-                <Paintbrush className="h-3 w-3" />
-                <span>{task.design_progress || 0}%</span>
+            <div className="flex items-center gap-1">
+              <Paintbrush className="h-3 w-3 text-design" />
+              <div className="w-16 h-1.5 bg-design/20 rounded-full overflow-hidden">
+                <div 
+                  className="h-full bg-design transition-all"
+                  style={{ width: `${task.design_progress || 0}%` }}
+                />
               </div>
-              <Progress 
-                value={task.design_progress || 0} 
-                className="h-1.5 bg-design/20 [&>div]:bg-design" 
-              />
+              <span className="text-xs text-design font-medium">{task.design_progress || 0}%</span>
             </div>
           </TooltipTrigger>
           <TooltipContent>Design Progress</TooltipContent>
@@ -185,15 +149,15 @@ export const TreeView = ({ projectId }: TreeViewProps) => {
         
         <Tooltip>
           <TooltipTrigger asChild>
-            <div className="space-y-1">
-              <div className="flex items-center gap-1 text-xs text-manufacture">
-                <Factory className="h-3 w-3" />
-                <span>{task.manufacture_progress || 0}%</span>
+            <div className="flex items-center gap-1">
+              <Factory className="h-3 w-3 text-manufacture" />
+              <div className="w-16 h-1.5 bg-manufacture/20 rounded-full overflow-hidden">
+                <div 
+                  className="h-full bg-manufacture transition-all"
+                  style={{ width: `${task.manufacture_progress || 0}%` }}
+                />
               </div>
-              <Progress 
-                value={task.manufacture_progress || 0} 
-                className="h-1.5 bg-manufacture/20 [&>div]:bg-manufacture" 
-              />
+              <span className="text-xs text-manufacture font-medium">{task.manufacture_progress || 0}%</span>
             </div>
           </TooltipTrigger>
           <TooltipContent>Manufacture Progress</TooltipContent>
@@ -201,15 +165,15 @@ export const TreeView = ({ projectId }: TreeViewProps) => {
         
         <Tooltip>
           <TooltipTrigger asChild>
-            <div className="space-y-1">
-              <div className="flex items-center gap-1 text-xs text-test">
-                <FlaskConical className="h-3 w-3" />
-                <span>{task.test_progress || 0}%</span>
+            <div className="flex items-center gap-1">
+              <FlaskConical className="h-3 w-3 text-test" />
+              <div className="w-16 h-1.5 bg-test/20 rounded-full overflow-hidden">
+                <div 
+                  className="h-full bg-test transition-all"
+                  style={{ width: `${task.test_progress || 0}%` }}
+                />
               </div>
-              <Progress 
-                value={task.test_progress || 0} 
-                className="h-1.5 bg-test/20 [&>div]:bg-test" 
-              />
+              <span className="text-xs text-test font-medium">{task.test_progress || 0}%</span>
             </div>
           </TooltipTrigger>
           <TooltipContent>Test Progress</TooltipContent>
@@ -218,83 +182,118 @@ export const TreeView = ({ projectId }: TreeViewProps) => {
     </TooltipProvider>
   );
 
-  const renderTree = (task: Task, level: number = 0) => {
+  const renderNode = (task: Task, level: number = 0) => {
     const hasChildren = task.children && task.children.length > 0;
+    const isExpanded = expandedNodes.has(task.id);
+    const quantity = getQuantity(task);
     
     return (
       <div key={task.id} className="relative">
         {/* Connection lines */}
         {level > 0 && (
           <>
-            <div className="absolute left-0 top-0 bottom-1/2 w-px bg-border" style={{ left: `${(level - 1) * 3}rem` }} />
-            <div className="absolute top-1/2 w-8 h-px bg-border" style={{ left: `${(level - 1) * 3}rem` }} />
+            <div 
+              className="absolute left-0 top-0 bottom-1/2 w-px bg-border" 
+              style={{ left: `${(level - 1) * 2 + 0.5}rem` }} 
+            />
+            <div 
+              className="absolute top-1/2 w-4 h-px bg-border" 
+              style={{ left: `${(level - 1) * 2 + 0.5}rem` }} 
+            />
           </>
         )}
         
         <div
-          className="mb-4"
-          style={{ marginLeft: `${level * 3}rem` }}
+          className="mb-2"
+          style={{ marginLeft: `${level * 2}rem` }}
         >
-          <Card 
-            className="hover:shadow-md transition-shadow cursor-pointer group border-l-4 border-l-primary"
-            onClick={() => setEditingTask(task)}
+          <div 
+            className="p-3 rounded-lg border bg-card hover:shadow-md transition-all cursor-pointer group"
+            onClick={() => setSelectedTask(task)}
           >
-            <CardContent className="p-4">
-              <div className="flex items-start gap-3">
-                {task.is_milestone && (
-                  <Diamond className="h-5 w-5 text-warning fill-warning flex-shrink-0 mt-1" />
-                )}
-                
-                <div className="flex-1 space-y-2">
-                  <div className="flex items-center justify-between">
-                    <h4 className="font-semibold">{task.name}</h4>
-                    <div className="flex items-center gap-2">
-                      {task.assignee && (
-                        <Badge variant="outline" className="gap-1">
-                          <User className="h-3 w-3" />
-                          {task.assignee}
-                        </Badge>
-                      )}
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        className="h-7 w-7 p-0 opacity-0 group-hover:opacity-100 transition-opacity"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          setEditingTask(task);
-                        }}
-                      >
-                        <Pencil className="h-3 w-3" />
-                      </Button>
-                    </div>
-                  </div>
-                  
-                  {task.description && (
-                    <p className="text-sm text-muted-foreground">{task.description}</p>
+            <div className="flex items-start gap-2">
+              {/* Expand/Collapse */}
+              <div className="w-5 flex-shrink-0 mt-0.5">
+                {hasChildren ? (
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    className="h-5 w-5 p-0"
+                    onClick={(e) => toggleExpand(task.id, e)}
+                  >
+                    {isExpanded ? (
+                      <ChevronDown className="h-3 w-3" />
+                    ) : (
+                      <ChevronRight className="h-3 w-3" />
+                    )}
+                  </Button>
+                ) : null}
+              </div>
+
+              {task.is_milestone && (
+                <Diamond className="h-4 w-4 text-warning fill-warning flex-shrink-0 mt-0.5" />
+              )}
+              
+              <div className="flex-1 min-w-0">
+                {/* Name + Quantity */}
+                <div className="flex items-center gap-2 flex-wrap">
+                  <span className="font-semibold">{task.name}</span>
+                  {quantity !== null && quantity > 0 && (
+                    <Badge variant="secondary" className="text-xs">
+                      Qty: {quantity}
+                    </Badge>
                   )}
-                  
-                  <div className="flex items-center gap-3">
-                    <Progress value={task.progress} className="h-2 flex-1" />
-                    <span className="text-sm font-medium">{task.progress}%</span>
-                  </div>
-
-                  <StageProgressBars task={task} />
-                  <DMTProgressBars task={task} />
-
+                  {task.assignee && (
+                    <Badge variant="outline" className="gap-1 text-xs">
+                      <User className="h-2.5 w-2.5" />
+                      {task.assignee}
+                    </Badge>
+                  )}
                   {hasChildren && (
-                    <div className="text-xs text-muted-foreground mt-2">
+                    <Badge variant="outline" className="text-xs">
                       {task.children!.length} subtask{task.children!.length !== 1 ? 's' : ''}
-                    </div>
+                    </Badge>
                   )}
                 </div>
+
+                {/* DMT Progress */}
+                <DMTMiniProgress task={task} />
               </div>
-            </CardContent>
-          </Card>
+
+              {/* 3-dot menu */}
+              <div onClick={(e) => e.stopPropagation()}>
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild>
+                    <Button variant="ghost" size="sm" className="h-7 w-7 p-0 opacity-0 group-hover:opacity-100">
+                      <MoreHorizontal className="h-4 w-4" />
+                    </Button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="end" className="bg-popover">
+                    <DropdownMenuItem onClick={() => setSelectedTask(task)}>
+                      Edit
+                    </DropdownMenuItem>
+                    <DropdownMenuItem onClick={() => {
+                      setParentTaskId(task.id);
+                      setIsCreateDialogOpen(true);
+                    }}>
+                      Add Subtask
+                    </DropdownMenuItem>
+                    <DropdownMenuItem 
+                      onClick={() => deleteTask.mutate(task.id)}
+                      className="text-destructive"
+                    >
+                      Delete
+                    </DropdownMenuItem>
+                  </DropdownMenuContent>
+                </DropdownMenu>
+              </div>
+            </div>
+          </div>
         </div>
 
-        {hasChildren && (
-          <div className="space-y-2">
-            {task.children!.map(child => renderTree(child, level + 1))}
+        {isExpanded && hasChildren && (
+          <div>
+            {task.children!.map(child => renderNode(child, level + 1))}
           </div>
         )}
       </div>
@@ -312,23 +311,30 @@ export const TreeView = ({ projectId }: TreeViewProps) => {
   return (
     <div className="space-y-4">
       <h2 className="text-xl font-semibold">Hierarchy Tree</h2>
-      <p className="text-sm text-muted-foreground">Click on any task card to edit it.</p>
+      <p className="text-sm text-muted-foreground">Click on any task to view details and edit.</p>
       
-      <div className="space-y-4">
+      <div className="space-y-2">
         {tasks.length === 0 ? (
           <div className="text-center py-12 text-muted-foreground">
             No tasks available
           </div>
         ) : (
-          tasks.map(task => renderTree(task))
+          tasks.map(task => renderNode(task))
         )}
       </div>
 
-      {editingTask && (
-        <EditTaskDialog
-          task={editingTask}
-          open={!!editingTask}
-          onOpenChange={(open) => !open && setEditingTask(null)}
+      <CreateTaskDialog
+        open={isCreateDialogOpen}
+        onOpenChange={setIsCreateDialogOpen}
+        projectId={projectId}
+        parentTaskId={parentTaskId}
+      />
+
+      {selectedTask && (
+        <TaskDetailDialog
+          task={selectedTask}
+          open={!!selectedTask}
+          onOpenChange={(open) => !open && setSelectedTask(null)}
           projectId={projectId}
         />
       )}
