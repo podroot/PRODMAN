@@ -98,13 +98,17 @@ export const EditTaskDialog = ({
   // Design stages state
   const [designStages, setDesignStages] = useState<Record<string, boolean>>({});
   const [designAssignees, setDesignAssignees] = useState<Record<string, string>>({});
+  const [designTeams, setDesignTeams] = useState<Record<string, string>>({});
   
   // Test stages state
   const [testStages, setTestStages] = useState<Record<string, boolean>>({});
   const [testAssignees, setTestAssignees] = useState<Record<string, string>>({});
+  const [testTeams, setTestTeams] = useState<Record<string, string>>({});
   
   // Manufacture levels state
   const [manufactureLevels, setManufactureLevels] = useState<Record<string, boolean>>({});
+  const [manufactureAssignees, setManufactureAssignees] = useState<Record<string, string>>({});
+  const [manufactureTeams, setManufactureTeams] = useState<Record<string, string>>({});
   
   // Part summary state
   const [partNumber, setPartNumber] = useState((task as any).part_number || "");
@@ -187,6 +191,19 @@ export const EditTaskDialog = ({
         .from("teams")
         .select("*")
         .order("name");
+      
+      if (error) throw error;
+      return data;
+    },
+  });
+
+  const { data: users = [] } = useQuery({
+    queryKey: ["users"],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("users")
+        .select("id, username, full_name")
+        .order("username");
       
       if (error) throw error;
       return data;
@@ -563,25 +580,51 @@ export const EditTaskDialog = ({
               
               <div className="space-y-3">
                 {DESIGN_STAGES.map((stage, idx) => (
-                  <div key={stage.key} className="flex items-center gap-4 p-3 rounded-lg bg-design/5 border border-design/20 hover:border-design/40 transition-colors">
-                    <div className="flex items-center gap-2 flex-1">
-                      <Checkbox 
-                        id={stage.key}
-                        checked={designStages[stage.key] || false}
-                        onCheckedChange={(checked) => setDesignStages({...designStages, [stage.key]: checked as boolean})}
-                        className="border-design data-[state=checked]:bg-design"
-                      />
-                      <Label htmlFor={stage.key} className="cursor-pointer font-medium flex-1">
-                        <span className="text-muted-foreground text-xs mr-2">{idx + 1}.</span>
-                        {stage.label}
-                      </Label>
-                    </div>
-                    <Input
-                      placeholder="Assignee"
-                      className="w-40 h-8 text-sm"
-                      value={designAssignees[stage.key] || ""}
-                      onChange={(e) => setDesignAssignees({...designAssignees, [stage.key]: e.target.value})}
+                  <div key={stage.key} className="flex items-center gap-3 p-3 rounded-lg bg-design/5 border border-design/20 hover:border-design/40 transition-colors">
+                    <Checkbox 
+                      id={stage.key}
+                      checked={designStages[stage.key] || false}
+                      onCheckedChange={(checked) => setDesignStages({...designStages, [stage.key]: checked as boolean})}
+                      className="border-design data-[state=checked]:bg-design"
                     />
+                    <Label htmlFor={stage.key} className="cursor-pointer font-medium flex-1 min-w-[120px]">
+                      <span className="text-muted-foreground text-xs mr-2">{idx + 1}.</span>
+                      {stage.label}
+                    </Label>
+                    
+                    {/* Team Dropdown */}
+                    <Select 
+                      value={designTeams[stage.key] || ""} 
+                      onValueChange={(value) => setDesignTeams({...designTeams, [stage.key]: value})}
+                    >
+                      <SelectTrigger className="w-28 h-8 text-xs">
+                        <SelectValue placeholder="Team" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {teams.map((team) => (
+                          <SelectItem key={team.id} value={team.id}>
+                            {team.name}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                    
+                    {/* Assignee Dropdown */}
+                    <Select 
+                      value={designAssignees[stage.key] || ""} 
+                      onValueChange={(value) => setDesignAssignees({...designAssignees, [stage.key]: value})}
+                    >
+                      <SelectTrigger className="w-32 h-8 text-xs">
+                        <SelectValue placeholder="Assignee" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {users.map((user) => (
+                          <SelectItem key={user.id} value={user.full_name || user.username}>
+                            {user.full_name || user.username}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
                   </div>
                 ))}
               </div>
@@ -598,7 +641,7 @@ export const EditTaskDialog = ({
                 </span>
               </div>
               
-              <div className="grid grid-cols-2 gap-3">
+              <div className="space-y-3">
                 {MANUFACTURE_LEVELS.map((level, idx) => (
                   <div key={level.key} className="flex items-center gap-3 p-4 rounded-lg bg-manufacture/5 border border-manufacture/20 hover:border-manufacture/40 transition-colors">
                     <Checkbox 
@@ -607,9 +650,43 @@ export const EditTaskDialog = ({
                       onCheckedChange={(checked) => setManufactureLevels({...manufactureLevels, [level.key]: checked as boolean})}
                       className="border-manufacture data-[state=checked]:bg-manufacture"
                     />
-                    <Label htmlFor={level.key} className="cursor-pointer font-medium">
+                    <Label htmlFor={level.key} className="cursor-pointer font-medium flex-1 min-w-[100px]">
                       {level.label} ({(idx + 1) * 25}%)
                     </Label>
+                    
+                    {/* Team Dropdown */}
+                    <Select 
+                      value={manufactureTeams[level.key] || ""} 
+                      onValueChange={(value) => setManufactureTeams({...manufactureTeams, [level.key]: value})}
+                    >
+                      <SelectTrigger className="w-28 h-8 text-xs">
+                        <SelectValue placeholder="Team" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {teams.map((team) => (
+                          <SelectItem key={team.id} value={team.id}>
+                            {team.name}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                    
+                    {/* Assignee Dropdown */}
+                    <Select 
+                      value={manufactureAssignees[level.key] || ""} 
+                      onValueChange={(value) => setManufactureAssignees({...manufactureAssignees, [level.key]: value})}
+                    >
+                      <SelectTrigger className="w-32 h-8 text-xs">
+                        <SelectValue placeholder="Assignee" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {users.map((user) => (
+                          <SelectItem key={user.id} value={user.full_name || user.username}>
+                            {user.full_name || user.username}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
                   </div>
                 ))}
               </div>
@@ -628,25 +705,51 @@ export const EditTaskDialog = ({
               
               <div className="space-y-3">
                 {TEST_STAGES.map((stage, idx) => (
-                  <div key={stage.key} className="flex items-center gap-4 p-3 rounded-lg bg-test/5 border border-test/20 hover:border-test/40 transition-colors">
-                    <div className="flex items-center gap-2 flex-1">
-                      <Checkbox 
-                        id={stage.key}
-                        checked={testStages[stage.key] || false}
-                        onCheckedChange={(checked) => setTestStages({...testStages, [stage.key]: checked as boolean})}
-                        className="border-test data-[state=checked]:bg-test"
-                      />
-                      <Label htmlFor={stage.key} className="cursor-pointer font-medium flex-1">
-                        <span className="text-muted-foreground text-xs mr-2">{idx + 1}.</span>
-                        {stage.label}
-                      </Label>
-                    </div>
-                    <Input
-                      placeholder="Assignee"
-                      className="w-40 h-8 text-sm"
-                      value={testAssignees[stage.key] || ""}
-                      onChange={(e) => setTestAssignees({...testAssignees, [stage.key]: e.target.value})}
+                  <div key={stage.key} className="flex items-center gap-3 p-3 rounded-lg bg-test/5 border border-test/20 hover:border-test/40 transition-colors">
+                    <Checkbox 
+                      id={stage.key}
+                      checked={testStages[stage.key] || false}
+                      onCheckedChange={(checked) => setTestStages({...testStages, [stage.key]: checked as boolean})}
+                      className="border-test data-[state=checked]:bg-test"
                     />
+                    <Label htmlFor={stage.key} className="cursor-pointer font-medium flex-1 min-w-[120px]">
+                      <span className="text-muted-foreground text-xs mr-2">{idx + 1}.</span>
+                      {stage.label}
+                    </Label>
+                    
+                    {/* Team Dropdown */}
+                    <Select 
+                      value={testTeams[stage.key] || ""} 
+                      onValueChange={(value) => setTestTeams({...testTeams, [stage.key]: value})}
+                    >
+                      <SelectTrigger className="w-28 h-8 text-xs">
+                        <SelectValue placeholder="Team" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {teams.map((team) => (
+                          <SelectItem key={team.id} value={team.id}>
+                            {team.name}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                    
+                    {/* Assignee Dropdown */}
+                    <Select 
+                      value={testAssignees[stage.key] || ""} 
+                      onValueChange={(value) => setTestAssignees({...testAssignees, [stage.key]: value})}
+                    >
+                      <SelectTrigger className="w-32 h-8 text-xs">
+                        <SelectValue placeholder="Assignee" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {users.map((user) => (
+                          <SelectItem key={user.id} value={user.full_name || user.username}>
+                            {user.full_name || user.username}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
                   </div>
                 ))}
               </div>
