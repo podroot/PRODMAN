@@ -32,10 +32,12 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
 
   const login = async (username: string, pin: string) => {
     try {
+      // Remove all whitespace from username before checking database (normalize)
+      const normalizedUsername = username.replace(/\s+/g, '');
       const { data, error } = await supabase
         .from("users")
         .select("*")
-        .eq("username", username)
+        .eq("username", normalizedUsername)
         .eq("pin", pin)
         .single();
 

@@ -45,13 +45,12 @@ interface Task {
   weight?: number;
 }
 
-interface TreeMapNode {
+interface TreeNode {
   task: Task;
   x: number;
   y: number;
-  width: number;
-  height: number;
-  children?: TreeMapNode[];
+  children?: TreeNode[];
+  level: number;
 }
 
 export const TreeView = ({ projectId }: TreeViewProps) => {
@@ -60,7 +59,25 @@ export const TreeView = ({ projectId }: TreeViewProps) => {
   const [parentTaskId, setParentTaskId] = useState<string | null>(null);
   const [zoomedTask, setZoomedTask] = useState<Task | null>(null);
   const [breadcrumbs, setBreadcrumbs] = useState<Task[]>([]);
+  const [menuTask, setMenuTask] = useState<Task | null>(null);
+  const [menuPosition, setMenuPosition] = useState<{ x: number; y: number } | null>(null);
   const queryClient = useQueryClient();
+
+  // Get project info
+  const { data: project } = useQuery({
+    queryKey: ["project", projectId],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("projects")
+        .select("*")
+        .eq("id", projectId)
+        .single();
+      
+      if (error) throw error;
+      return data;
+    },
+    enabled: !!projectId,
+  });
 
   const { data: tasks = [], isLoading } = useQuery({
     queryKey: ["tasks", projectId],
@@ -72,19 +89,60 @@ export const TreeView = ({ projectId }: TreeViewProps) => {
         .order("position");
       
       if (error) throw error;
-      return buildTaskTree(data);
+      return data;
     },
   });
 
-  const buildTaskTree = (flatTasks: any[]): Task[] => {
+  // Create or get project task (root node)
+  const { data: projectTask } = useQuery({
+    queryKey: ["projectTask", projectId],
+    queryFn: async () => {
+      if (!project) return null;
+      
+      // Check if project task exists (task with name matching project name and no parent)
+      const { data: existing } = await supabase
+        .from("tasks")
+        .select("*")
+        .eq("project_id", projectId)
+        .is("parent_id", null)
+        .eq("name", project.name)
+        .maybeSingle();
+      
+      if (existing) return existing;
+      
+      // Create project task if it doesn't exist
+      const { data: newTask, error } = await supabase
+        .from("tasks")
+        .insert({
+          project_id: projectId,
+          parent_id: null,
+          name: project.name,
+          description: project.description || null,
+          progress: 0,
+          position: -1, // Special position for project task
+        })
+        .select()
+        .single();
+      
+      if (error) throw error;
+      return newTask;
+    },
+    enabled: !!projectId && !!project,
+  });
+
+  const buildTaskTree = (flatTasks: any[], projectTask: Task | null): Task[] => {
     const taskMap = new Map<string, Task>();
     const rootTasks: Task[] = [];
 
-    flatTasks.forEach(task => {
+    // Filter out project task from regular tasks
+    const projectTaskId = projectTask?.id;
+    const regularTasks = flatTasks.filter(t => t.id !== projectTaskId);
+
+    regularTasks.forEach(task => {
       taskMap.set(task.id, { ...task, children: [], weight: 1 });
     });
 
-    flatTasks.forEach(task => {
+    regularTasks.forEach(task => {
       const taskNode = taskMap.get(task.id)!;
       if (task.parent_id) {
         const parent = taskMap.get(task.parent_id);
@@ -92,7 +150,15 @@ export const TreeView = ({ projectId }: TreeViewProps) => {
           parent.children!.push(taskNode);
         }
       } else {
-        rootTasks.push(taskNode);
+        // If task has no parent, it should be a child of project task
+        if (projectTask) {
+          if (!taskMap.has(projectTask.id)) {
+            taskMap.set(projectTask.id, { ...projectTask, children: [], weight: 1 });
+          }
+          taskMap.get(projectTask.id)!.children!.push(taskNode);
+        } else {
+          rootTasks.push(taskNode);
+        }
       }
     });
 
@@ -106,9 +172,21 @@ export const TreeView = ({ projectId }: TreeViewProps) => {
       return task.weight;
     };
 
+    // Return project task as root if it exists, otherwise return root tasks
+    if (projectTask && taskMap.has(projectTask.id)) {
+      const projectTaskNode = taskMap.get(projectTask.id)!;
+      calculateWeight(projectTaskNode);
+      return [projectTaskNode];
+    }
+    
     rootTasks.forEach(calculateWeight);
     return rootTasks;
   };
+
+  const displayTasks = useMemo(() => {
+    if (!tasks.length && !projectTask) return [];
+    return buildTaskTree(tasks, projectTask);
+  }, [tasks, projectTask]);
 
   const deleteTask = useMutation({
     mutationFn: async (taskId: string) => {
@@ -125,134 +203,133 @@ export const TreeView = ({ projectId }: TreeViewProps) => {
     },
   });
 
-  // Squarified treemap layout algorithm
-  const squarify = useCallback((
+  // Binary tree layout algorithm - hierarchical tree structure
+  const buildBinaryTreeLayout = useCallback((
     tasks: Task[],
-    x: number,
-    y: number,
-    width: number,
-    height: number
-  ): TreeMapNode[] => {
+    level: number = 0,
+    minX: number = 5,
+    maxX: number = 95,
+    startY: number = 12,
+    levelHeight: number = 18
+  ): TreeNode[] => {
     if (tasks.length === 0) return [];
     
-    const totalWeight = tasks.reduce((sum, t) => sum + (t.weight || 1), 0);
-    const nodes: TreeMapNode[] = [];
+    const nodes: TreeNode[] = [];
+    const availableWidth = maxX - minX;
+    const spacing = tasks.length > 1 ? availableWidth / (tasks.length + 1) : availableWidth / 2;
     
-    let currentX = x;
-    let currentY = y;
-    let remainingWidth = width;
-    let remainingHeight = height;
-    let remainingTasks = [...tasks];
-    
-    while (remainingTasks.length > 0) {
-      const isHorizontal = remainingWidth >= remainingHeight;
-      const side = isHorizontal ? remainingHeight : remainingWidth;
+    tasks.forEach((task, index) => {
+      // Position node at calculated x position (centered if single node)
+      const nodeX = tasks.length === 1 
+        ? minX + (availableWidth / 2)
+        : minX + spacing * (index + 1);
+      const nodeY = startY + (level * levelHeight);
       
-      // Find best row
-      let row: Task[] = [];
-      let rowWeight = 0;
-      let bestRatio = Infinity;
+      // Ensure coordinates are within viewBox bounds (0-100)
+      const clampedX = Math.max(8, Math.min(92, nodeX));
+      const clampedY = Math.max(8, Math.min(92, nodeY));
       
-      for (let i = 0; i < remainingTasks.length; i++) {
-        const task = remainingTasks[i];
-        const testRow = [...row, task];
-        const testWeight = rowWeight + (task.weight || 1);
+      // Recursively build children if they exist
+      let childrenNodes: TreeNode[] | undefined;
+      if (task.children && task.children.length > 0) {
+        // Calculate width for children - distribute evenly below parent
+        const childWidth = spacing * 1.5; // Give children some width
+        const childMinX = tasks.length === 1
+          ? clampedX - (childWidth / 2)
+          : (index === 0 
+              ? minX 
+              : minX + spacing * index);
+        const childMaxX = tasks.length === 1
+          ? clampedX + (childWidth / 2)
+          : (index === tasks.length - 1
+              ? maxX
+              : minX + spacing * (index + 2));
         
-        // Calculate aspect ratio for this configuration
-        const rowArea = (testWeight / totalWeight) * width * height;
-        const rowSide = rowArea / side;
+        const childAvailableWidth = childMaxX - childMinX;
+        const childSpacing = task.children.length > 1 
+          ? childAvailableWidth / (task.children.length + 1)
+          : childAvailableWidth / 2;
         
-        let worstRatio = 0;
-        for (const t of testRow) {
-          const taskArea = ((t.weight || 1) / testWeight) * rowArea;
-          const taskSide = taskArea / rowSide;
-          const ratio = Math.max(rowSide / taskSide, taskSide / rowSide);
-          worstRatio = Math.max(worstRatio, ratio);
-        }
-        
-        if (worstRatio <= bestRatio) {
-          bestRatio = worstRatio;
-          row = testRow;
-          rowWeight = testWeight;
-        } else {
-          break;
-        }
+        childrenNodes = task.children.map((child, childIndex) => {
+          const childX = task.children!.length === 1
+            ? clampedX
+            : childMinX + childSpacing * (childIndex + 1);
+          const childY = clampedY + levelHeight;
+          const clampedChildX = Math.max(8, Math.min(92, childX));
+          const clampedChildY = Math.max(8, Math.min(92, childY));
+          
+          const childNode: TreeNode = {
+            task: child,
+            x: clampedChildX,
+            y: clampedChildY,
+            level: level + 1,
+          };
+          
+          // Recursively add grandchildren
+          if (child.children && child.children.length > 0) {
+            const grandChildMinX = childIndex === 0
+              ? childMinX
+              : childMinX + (childSpacing * childIndex);
+            const grandChildMaxX = childIndex === task.children!.length - 1
+              ? childMaxX
+              : childMinX + (childSpacing * (childIndex + 2));
+            
+            childNode.children = buildBinaryTreeLayout(
+              child.children,
+              level + 2,
+              grandChildMinX,
+              grandChildMaxX,
+              startY,
+              levelHeight
+            );
+          }
+          
+          return childNode;
+        });
       }
       
-      // Layout the row
-      const rowArea = (rowWeight / totalWeight) * width * height;
-      const rowSide = rowArea / side;
+      const node: TreeNode = {
+        task,
+        x: clampedX,
+        y: clampedY,
+        level,
+        children: childrenNodes,
+      };
       
-      let offsetX = currentX;
-      let offsetY = currentY;
-      
-      for (const task of row) {
-        const taskWeight = task.weight || 1;
-        const taskArea = (taskWeight / rowWeight) * rowArea;
-        const taskSide = taskArea / rowSide;
-        
-        let nodeX: number, nodeY: number, nodeW: number, nodeH: number;
-        
-        if (isHorizontal) {
-          nodeX = offsetX;
-          nodeY = offsetY;
-          nodeW = rowSide;
-          nodeH = taskSide;
-          offsetY += taskSide;
-        } else {
-          nodeX = offsetX;
-          nodeY = offsetY;
-          nodeW = taskSide;
-          nodeH = rowSide;
-          offsetX += taskSide;
-        }
-        
-        const node: TreeMapNode = {
-          task,
-          x: nodeX,
-          y: nodeY,
-          width: nodeW,
-          height: nodeH,
-        };
-        
-        // Recursively layout children
-        if (task.children && task.children.length > 0) {
-          const padding = 4;
-          const headerHeight = 28;
-          node.children = squarify(
-            task.children,
-            nodeX + padding,
-            nodeY + headerHeight,
-            Math.max(0, nodeW - padding * 2),
-            Math.max(0, nodeH - headerHeight - padding)
-          );
-        }
-        
-        nodes.push(node);
-      }
-      
-      // Update remaining space
-      if (isHorizontal) {
-        currentX += rowSide;
-        remainingWidth -= rowSide;
-      } else {
-        currentY += rowSide;
-        remainingHeight -= rowSide;
-      }
-      
-      remainingTasks = remainingTasks.filter(t => !row.includes(t));
-    }
+      nodes.push(node);
+    });
     
     return nodes;
   }, []);
 
-  const treemapNodes = useMemo(() => {
-    const displayTasks = zoomedTask ? (zoomedTask.children || []) : tasks;
-    if (displayTasks.length === 0) return [];
-    return squarify(displayTasks, 0, 0, 100, 100);
-  }, [tasks, zoomedTask, squarify]);
+  const treeNodes = useMemo(() => {
+    const tasksToDisplay = zoomedTask ? (zoomedTask.children || []) : displayTasks;
+    if (tasksToDisplay.length === 0) return [];
+    
+    return buildBinaryTreeLayout(tasksToDisplay);
+  }, [displayTasks, zoomedTask, buildBinaryTreeLayout]);
+  
+  // Flatten nodes for rendering
+  const flattenNodes = useCallback((nodes: TreeNode[]): TreeNode[] => {
+    const result: TreeNode[] = [];
+    nodes.forEach(node => {
+      result.push(node);
+      if (node.children) {
+        result.push(...flattenNodes(node.children));
+      }
+    });
+    return result;
+  }, []);
 
-  const getProgressColor = (progress: number) => {
+  const allNodes = useMemo(() => flattenNodes(treeNodes), [treeNodes, flattenNodes]);
+  
+
+  const getProgressColor = (progress: number, isRoot: boolean = false) => {
+    // Root node has distinct purple/indigo color
+    if (isRoot) {
+      return "from-purple-600 to-indigo-700";
+    }
+    
     if (progress === 0) return "from-slate-600 to-slate-700";
     if (progress < 30) return "from-rose-500 to-rose-600";
     if (progress < 60) return "from-amber-500 to-amber-600";
@@ -260,12 +337,29 @@ export const TreeView = ({ projectId }: TreeViewProps) => {
     return "from-emerald-500 to-emerald-600";
   };
 
-  const getProgressBorder = (progress: number) => {
+  const getProgressBorder = (progress: number, isRoot: boolean = false) => {
+    // Root node has distinct purple border
+    if (isRoot) {
+      return "border-purple-400";
+    }
+    
     if (progress === 0) return "border-slate-500";
     if (progress < 30) return "border-rose-400";
     if (progress < 60) return "border-amber-400";
     if (progress < 100) return "border-sky-400";
     return "border-emerald-400";
+  };
+  
+  const getProgressColorRGB = (progress: number, isRoot: boolean = false): [string, string] => {
+    if (isRoot) {
+      return ['#9333ea', '#6366f1']; // purple to indigo
+    }
+    
+    if (progress === 0) return ['#475569', '#334155'];
+    if (progress < 30) return ['#f43f5e', '#e11d48'];
+    if (progress < 60) return ['#f59e0b', '#d97706'];
+    if (progress < 100) return ['#0ea5e9', '#0284c7'];
+    return ['#10b981', '#059669'];
   };
 
   const handleZoomIn = (task: Task, e: React.MouseEvent) => {
@@ -290,151 +384,172 @@ export const TreeView = ({ projectId }: TreeViewProps) => {
     setZoomedTask(null);
   };
 
-  const renderTreeMapNode = (node: TreeMapNode, depth: number = 0) => {
-    const { task, x, y, width, height } = node;
-    const hasChildren = task.children && task.children.length > 0;
-    const isSmall = width < 15 || height < 12;
-    const isTiny = width < 8 || height < 8;
+  // Calculate path from parent to child (binary tree connection)
+  const getParentChildPath = (parent: TreeNode, child: TreeNode): string => {
+    const nodeRadius = 4; // In viewBox coordinates (0-100 scale)
+    const parentX = parent.x;
+    const parentY = parent.y + nodeRadius; // Bottom of parent circle
+    const childX = child.x;
+    const childY = child.y - nodeRadius; // Top of child circle
+    
+    // Create a path with slight curve or straight line
+    const midY = parentY + (childY - parentY) / 2;
+    
+    return `M ${parentX} ${parentY} L ${parentX} ${midY} L ${childX} ${midY} L ${childX} ${childY}`;
+  };
+
+  const renderTreeConnections = () => {
+    const paths: JSX.Element[] = [];
+    
+    const renderConnections = (nodes: TreeNode[]) => {
+      nodes.forEach(node => {
+        if (node.children && node.children.length > 0) {
+          node.children.forEach(child => {
+            const pathData = getParentChildPath(node, child);
+            paths.push(
+              <path
+                key={`${node.task.id}-${child.task.id}`}
+                d={pathData}
+                fill="none"
+                stroke="hsl(var(--muted-foreground))"
+                strokeWidth="1.2"
+                strokeOpacity="0.35"
+                className="transition-opacity hover:opacity-60"
+              />
+            );
+            // Recursively render connections for children
+            if (child.children && child.children.length > 0) {
+              renderConnections([child]);
+            }
+          });
+        }
+      });
+    };
+    
+    renderConnections(treeNodes);
+    return paths;
+  };
+
+  const renderCircularNode = (node: TreeNode, index: number, totalNodes: number) => {
+    const { task, x, y, level } = node;
+    const isRoot = level === 0; // Root level nodes
+    const nodeRadius = 4; // In viewBox coordinates (0-100 scale)
+    const [fromColor, toColor] = getProgressColorRGB(task.progress, isRoot);
+    const borderColor = isRoot ? '#a855f7' : 
+                       task.progress === 0 ? '#64748b' :
+                       task.progress < 30 ? '#f43f5e' :
+                       task.progress < 60 ? '#f59e0b' :
+                       task.progress < 100 ? '#0ea5e9' : '#10b981';
     
     return (
-      <div
-        key={task.id}
-        className={`absolute transition-all duration-300 ease-out group/node ${getProgressBorder(task.progress)}`}
-        style={{
-          left: `${x}%`,
-          top: `${y}%`,
-          width: `${width}%`,
-          height: `${height}%`,
-          padding: '2px',
-        }}
-      >
-        <div
-          className={`
-            w-full h-full rounded-lg overflow-hidden cursor-pointer
-            bg-gradient-to-br ${getProgressColor(task.progress)}
-            border-2 ${getProgressBorder(task.progress)}
-            shadow-lg hover:shadow-xl hover:scale-[1.02] hover:z-50
-            transition-all duration-200
-          `}
+      <g key={task.id} className="group/node">
+        {/* Circular button */}
+        <circle
+          cx={x}
+          cy={y}
+          r={nodeRadius}
+          className="cursor-pointer transition-all duration-300 ease-out hover:r-[4.5] hover:opacity-90 drop-shadow-lg"
+          style={{
+            fill: `url(#gradient-${task.id})`,
+            stroke: borderColor,
+            strokeWidth: isRoot ? 3.5 : 3,
+          }}
           onClick={() => setSelectedTask(task)}
+        />
+        
+        {/* Progress ring */}
+        <circle
+          cx={x}
+          cy={y}
+          r={nodeRadius}
+          fill="none"
+          stroke="rgba(255, 255, 255, 0.3)"
+          strokeWidth="0.4"
+          strokeDasharray={`${2 * Math.PI * nodeRadius}`}
+          strokeDashoffset={`${2 * Math.PI * nodeRadius * (1 - task.progress / 100)}`}
+          transform={`rotate(-90 ${x} ${y})`}
+          className="pointer-events-none"
+        />
+        
+        {/* Root node indicator */}
+        {isRoot && (
+          <circle
+            cx={x}
+            cy={y - nodeRadius - 1}
+            r={0.8}
+            fill="#fbbf24"
+            stroke="#f59e0b"
+            strokeWidth="0.1"
+            className="pointer-events-none"
+          />
+        )}
+        
+        {/* Task name text */}
+        <text
+          x={x}
+          y={y - 0.6}
+          textAnchor="middle"
+          className="pointer-events-none select-none fill-white font-semibold"
+          style={{ fontSize: '0.9px' }}
         >
-          {/* Header */}
-          {!isTiny && (
-            <div className="relative h-7 px-2 flex items-center gap-1 bg-black/20 backdrop-blur-sm">
-              {task.is_milestone && (
-                <Diamond className="h-3 w-3 text-yellow-300 fill-yellow-300 flex-shrink-0" />
-              )}
-              <span className={`font-semibold text-white truncate ${isSmall ? 'text-[10px]' : 'text-xs'}`}>
-                {task.name}
-              </span>
-              
-              {/* Actions */}
-              <div className="ml-auto flex items-center gap-0.5 opacity-0 group-hover/node:opacity-100 transition-opacity">
-                {hasChildren && (
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    className="h-5 w-5 p-0 text-white/80 hover:text-white hover:bg-white/20"
-                    onClick={(e) => handleZoomIn(task, e)}
-                  >
-                    <ZoomIn className="h-3 w-3" />
-                  </Button>
-                )}
-                <DropdownMenu>
-                  <DropdownMenuTrigger asChild onClick={(e) => e.stopPropagation()}>
-                    <Button variant="ghost" size="sm" className="h-5 w-5 p-0 text-white/80 hover:text-white hover:bg-white/20">
-                      <MoreHorizontal className="h-3 w-3" />
-                    </Button>
-                  </DropdownMenuTrigger>
-                  <DropdownMenuContent align="end" className="bg-popover">
-                    <DropdownMenuItem onClick={() => setSelectedTask(task)}>
-                      Edit
-                    </DropdownMenuItem>
-                    <DropdownMenuItem onClick={() => {
-                      setParentTaskId(task.id);
-                      setIsCreateDialogOpen(true);
-                    }}>
-                      Add Subtask
-                    </DropdownMenuItem>
-                    <DropdownMenuItem 
-                      onClick={() => deleteTask.mutate(task.id)}
-                      className="text-destructive"
-                    >
-                      Delete
-                    </DropdownMenuItem>
-                  </DropdownMenuContent>
-                </DropdownMenu>
-              </div>
-            </div>
-          )}
-          
-          {/* Content / Children area */}
-          <div className="relative" style={{ height: isTiny ? '100%' : 'calc(100% - 28px)' }}>
-            {/* Progress indicator bar at bottom */}
-            {!isTiny && (
-              <div className="absolute bottom-0 left-0 right-0 h-1 bg-black/30">
-                <div 
-                  className="h-full bg-white/60 transition-all"
-                  style={{ width: `${task.progress}%` }}
-                />
-              </div>
-            )}
-            
-            {/* Nested children */}
-            {node.children && node.children.length > 0 && (
-              <div className="absolute inset-1 bottom-2">
-                {node.children.map(child => renderTreeMapNode(child, depth + 1))}
-              </div>
-            )}
-            
-            {/* Show info when no children */}
-            {(!hasChildren || !node.children) && !isSmall && (
-              <div className="absolute inset-2 flex flex-col justify-center items-center text-white/90">
-                <TooltipProvider>
-                  <div className="flex items-center gap-2 flex-wrap justify-center">
-                    <Tooltip>
-                      <TooltipTrigger asChild>
-                        <div className="flex items-center gap-1 bg-black/20 rounded px-1.5 py-0.5">
-                          <Paintbrush className="h-3 w-3" />
-                          <span className="text-[10px] font-medium">{task.design_progress || 0}%</span>
-                        </div>
-                      </TooltipTrigger>
-                      <TooltipContent>Design Progress</TooltipContent>
-                    </Tooltip>
-                    
-                    <Tooltip>
-                      <TooltipTrigger asChild>
-                        <div className="flex items-center gap-1 bg-black/20 rounded px-1.5 py-0.5">
-                          <Factory className="h-3 w-3" />
-                          <span className="text-[10px] font-medium">{task.manufacture_progress || 0}%</span>
-                        </div>
-                      </TooltipTrigger>
-                      <TooltipContent>Manufacture Progress</TooltipContent>
-                    </Tooltip>
-                    
-                    <Tooltip>
-                      <TooltipTrigger asChild>
-                        <div className="flex items-center gap-1 bg-black/20 rounded px-1.5 py-0.5">
-                          <FlaskConical className="h-3 w-3" />
-                          <span className="text-[10px] font-medium">{task.test_progress || 0}%</span>
-                        </div>
-                      </TooltipTrigger>
-                      <TooltipContent>Test Progress</TooltipContent>
-                    </Tooltip>
-                  </div>
-                </TooltipProvider>
-                
-                {task.assignee && (
-                  <Badge variant="secondary" className="mt-2 text-[10px] bg-black/20 text-white border-0">
-                    <User className="h-2.5 w-2.5 mr-1" />
-                    {task.assignee}
-                  </Badge>
-                )}
-              </div>
-            )}
-          </div>
-        </div>
-      </div>
+          {task.name.length > 12 ? task.name.substring(0, 12) + '...' : task.name}
+        </text>
+        
+        {/* Progress percentage */}
+        <text
+          x={x}
+          y={y + 0.6}
+          textAnchor="middle"
+          className="pointer-events-none select-none fill-white font-bold"
+          style={{ fontSize: '1px' }}
+        >
+          {task.progress}%
+        </text>
+        
+        {/* Milestone indicator (diamond shape) */}
+        {task.is_milestone && !isRoot && (
+          <polygon
+            points={`${x + nodeRadius - 1},${y - nodeRadius + 1 - 0.5} ${x + nodeRadius - 1 + 0.5},${y - nodeRadius + 1} ${x + nodeRadius - 1},${y - nodeRadius + 1 + 0.5} ${x + nodeRadius - 1 - 0.5},${y - nodeRadius + 1}`}
+            fill="#fbbf24"
+            stroke="#f59e0b"
+            strokeWidth="0.1"
+            className="pointer-events-none"
+          />
+        )}
+        
+        {/* Menu trigger circle */}
+        <g className="opacity-0 group-hover/node:opacity-100 transition-opacity">
+          <circle
+            cx={x - nodeRadius + 1.2}
+            cy={y + nodeRadius - 1.2}
+            r={1.2}
+            fill="rgba(0, 0, 0, 0.6)"
+            className="cursor-pointer hover:fill-black/80"
+            onClick={(e) => {
+              e.stopPropagation();
+              const svgElement = e.currentTarget.ownerSVGElement;
+              if (svgElement) {
+                const svgRect = svgElement.getBoundingClientRect();
+                const point = svgElement.createSVGPoint();
+                point.x = x - nodeRadius + 1.2;
+                point.y = y + nodeRadius - 1.2;
+                const screenPoint = point.matrixTransform(svgElement.getScreenCTM());
+                setMenuPosition({ x: screenPoint.x, y: screenPoint.y });
+                setMenuTask(task);
+              }
+            }}
+          />
+          <text
+            x={x - nodeRadius + 1.2}
+            y={y + nodeRadius - 1.2}
+            textAnchor="middle"
+            dominantBaseline="central"
+            className="fill-white text-[1.5px] font-bold pointer-events-none"
+          >
+            ⋯
+          </text>
+        </g>
+      </g>
     );
   };
 
@@ -447,15 +562,14 @@ export const TreeView = ({ projectId }: TreeViewProps) => {
     );
   }
 
-  const displayTasks = zoomedTask ? (zoomedTask.children || []) : tasks;
 
   return (
     <div className="space-y-6">
       <div className="flex items-center justify-between">
         <div>
-          <h2 className="text-2xl font-bold">Tree Map</h2>
+          <h2 className="text-2xl font-bold">Tree View</h2>
           <p className="text-muted-foreground mt-1">
-            Hierarchical view • Size = subtask weight • Color = progress
+            Hierarchical task tree visualization • Root nodes highlighted in purple • Click nodes to view details
           </p>
         </div>
         
@@ -494,31 +608,36 @@ export const TreeView = ({ projectId }: TreeViewProps) => {
       </div>
 
       {/* Legend */}
-      <div className="flex items-center gap-6 text-sm text-muted-foreground px-2">
+      <div className="flex items-center gap-6 text-sm text-muted-foreground px-2 flex-wrap">
+        <div className="flex items-center gap-2">
+          <div className="w-4 h-4 rounded-full bg-gradient-to-br from-purple-600 to-indigo-700 shadow-sm border-2 border-purple-400" />
+          <span className="font-medium">Root Node</span>
+        </div>
+        <div className="h-4 w-px bg-border" />
         <span className="font-medium text-foreground">Progress:</span>
         <div className="flex items-center gap-2">
-          <div className="w-4 h-4 rounded bg-gradient-to-br from-slate-600 to-slate-700 shadow-sm" />
+          <div className="w-4 h-4 rounded-full bg-gradient-to-br from-slate-600 to-slate-700 shadow-sm" />
           <span>0%</span>
         </div>
         <div className="flex items-center gap-2">
-          <div className="w-4 h-4 rounded bg-gradient-to-br from-rose-500 to-rose-600 shadow-sm" />
+          <div className="w-4 h-4 rounded-full bg-gradient-to-br from-rose-500 to-rose-600 shadow-sm" />
           <span>&lt;30%</span>
         </div>
         <div className="flex items-center gap-2">
-          <div className="w-4 h-4 rounded bg-gradient-to-br from-amber-500 to-amber-600 shadow-sm" />
+          <div className="w-4 h-4 rounded-full bg-gradient-to-br from-amber-500 to-amber-600 shadow-sm" />
           <span>&lt;60%</span>
         </div>
         <div className="flex items-center gap-2">
-          <div className="w-4 h-4 rounded bg-gradient-to-br from-sky-500 to-sky-600 shadow-sm" />
+          <div className="w-4 h-4 rounded-full bg-gradient-to-br from-sky-500 to-sky-600 shadow-sm" />
           <span>&lt;100%</span>
         </div>
         <div className="flex items-center gap-2">
-          <div className="w-4 h-4 rounded bg-gradient-to-br from-emerald-500 to-emerald-600 shadow-sm" />
+          <div className="w-4 h-4 rounded-full bg-gradient-to-br from-emerald-500 to-emerald-600 shadow-sm" />
           <span>100%</span>
         </div>
       </div>
       
-      {/* TreeMap container */}
+      {/* Tree container */}
       <div className="border rounded-2xl bg-card/50 backdrop-blur-sm overflow-hidden shadow-sm">
         {displayTasks.length === 0 ? (
           <div className="flex flex-col items-center justify-center py-20 text-center">
@@ -535,13 +654,100 @@ export const TreeView = ({ projectId }: TreeViewProps) => {
             </p>
           </div>
         ) : (
-          <div className="relative w-full" style={{ paddingBottom: '55%' }}>
-            <div className="absolute inset-2">
-              {treemapNodes.map(node => renderTreeMapNode(node))}
-            </div>
+          <div className="relative w-full" style={{ paddingBottom: '80%', minHeight: '600px' }}>
+            <svg 
+              className="absolute inset-0 w-full h-full"
+              viewBox="0 0 100 100"
+              preserveAspectRatio="xMidYMin meet"
+            >
+              {/* Define gradients for each task */}
+              <defs>
+                {allNodes.map((node) => {
+                  const isRoot = node.level === 0;
+                  const [fromColor, toColor] = getProgressColorRGB(node.task.progress, isRoot);
+                  return (
+                    <radialGradient key={`gradient-${node.task.id}`} id={`gradient-${node.task.id}`}>
+                      <stop offset="0%" stopColor={fromColor} stopOpacity="1" />
+                      <stop offset="100%" stopColor={toColor} stopOpacity="1" />
+                    </radialGradient>
+                  );
+                })}
+                {/* Arrow marker for paths */}
+                <marker
+                  id="arrowhead"
+                  markerWidth="10"
+                  markerHeight="10"
+                  refX="9"
+                  refY="3"
+                  orient="auto"
+                >
+                  <polygon
+                    points="0 0, 10 3, 0 6"
+                    fill="hsl(var(--muted-foreground))"
+                    fillOpacity="0.3"
+                  />
+                </marker>
+              </defs>
+              
+              {/* Render tree connections (parent to children) */}
+              {renderTreeConnections()}
+              
+              {/* Render circular nodes */}
+              {allNodes.map((node, index) => renderCircularNode(node, index, allNodes.length))}
+            </svg>
           </div>
         )}
       </div>
+
+      {/* Floating menu for task actions - rendered outside SVG */}
+      {menuTask && menuPosition && (
+        <>
+          <div
+            className="fixed z-50 bg-popover border rounded-lg shadow-lg"
+            style={{
+              left: `${menuPosition.x}px`,
+              top: `${menuPosition.y + 25}px`,
+            }}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="p-1">
+              <div
+                className="px-2 py-1.5 text-sm cursor-pointer hover:bg-accent rounded-sm"
+                onClick={() => {
+                  setSelectedTask(menuTask);
+                  setMenuTask(null);
+                }}
+              >
+                Edit
+              </div>
+              <div
+                className="px-2 py-1.5 text-sm cursor-pointer hover:bg-accent rounded-sm"
+                onClick={() => {
+                  setParentTaskId(menuTask.id);
+                  setIsCreateDialogOpen(true);
+                  setMenuTask(null);
+                }}
+              >
+                Add Subtask
+              </div>
+              <div
+                className="px-2 py-1.5 text-sm cursor-pointer hover:bg-accent rounded-sm text-destructive"
+                onClick={() => {
+                  deleteTask.mutate(menuTask.id);
+                  setMenuTask(null);
+                }}
+              >
+                Delete
+              </div>
+            </div>
+          </div>
+          {/* Click outside to close */}
+          <div
+            className="fixed inset-0 z-40"
+            onClick={() => setMenuTask(null)}
+          />
+        </>
+      )}
 
       <CreateTaskDialog
         open={isCreateDialogOpen}

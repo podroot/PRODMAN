@@ -18,7 +18,7 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { toast } from "sonner";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useLocation } from "react-router-dom";
 
 interface Team {
   id: string;
@@ -33,6 +33,8 @@ const Teams = () => {
   const [deletingTeam, setDeletingTeam] = useState<Team | null>(null);
   const queryClient = useQueryClient();
   const navigate = useNavigate();
+  const location = useLocation();
+  const selectedProjectId = (location.state as any)?.selectedProjectId || null;
 
   const { data: teams = [], isLoading } = useQuery({
     queryKey: ["teams"],
@@ -84,7 +86,7 @@ const Teams = () => {
               <Button
                 variant="ghost"
                 size="icon"
-                onClick={() => navigate("/")}
+                onClick={() => navigate("/", { state: { selectedProjectId } })}
               >
                 <ArrowLeft className="h-5 w-5" />
               </Button>

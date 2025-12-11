@@ -1,4 +1,4 @@
-import { useState, useCallback } from "react";
+import { useState, useCallback, useRef } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import {
@@ -97,6 +97,7 @@ export const ImportDialog = ({ open, onOpenChange, onSuccess }: ImportDialogProp
   const [importProgress, setImportProgress] = useState(0);
   const [projectName, setProjectName] = useState("");
   const queryClient = useQueryClient();
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
   const parseExcelXML = useCallback((xmlText: string): ParsedData => {
     const parser = new DOMParser();
@@ -498,7 +499,7 @@ export const ImportDialog = ({ open, onOpenChange, onSuccess }: ImportDialogProp
 
   return (
     <Dialog open={open} onOpenChange={handleClose}>
-      <DialogContent className="sm:max-w-[600px] max-h-[85vh]">
+      <DialogContent className="sm:max-w-[600px] max-h-[85vh] flex flex-col">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <Upload className="h-5 w-5" />
@@ -509,22 +510,30 @@ export const ImportDialog = ({ open, onOpenChange, onSuccess }: ImportDialogProp
           </DialogDescription>
         </DialogHeader>
         
-        <div className="space-y-4 py-4">
+        <ScrollArea className="flex-1 pr-4">
+          <div className="space-y-4 py-4">
           {/* File Upload */}
-          <div className="space-y-2">
-            <Label>Select File</Label>
-            <div className="flex items-center gap-2">
-              <Input
-                type="file"
-                accept=".xls,.xlsx,.csv"
-                onChange={handleFileSelect}
-                className="cursor-pointer"
-              />
+          <div className="space-y-4">
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept=".xls,.xlsx,.csv"
+              onChange={handleFileSelect}
+              className="hidden"
+            />
+            <div 
+              onClick={() => fileInputRef.current?.click()}
+              className="flex flex-col items-center justify-center p-8 rounded-lg border-2 border-dashed border-muted-foreground/30 hover:border-primary/50 cursor-pointer transition-colors bg-muted/20 hover:bg-muted/30"
+            >
+              <FileSpreadsheet className="h-16 w-16 text-muted-foreground mb-3" />
+              <p className="text-sm font-medium text-foreground mb-1">Upload here</p>
+              <p className="text-xs text-muted-foreground text-center">
+                Supported formats: Excel (.xls) exported from this app, or CSV with matching columns
+              </p>
             </div>
-            <p className="text-xs text-muted-foreground">
-              Supported formats: Excel (.xls) exported from this app, or CSV with matching columns
-            </p>
           </div>
+          
+          <div className="border-t border-border" />
           
           {isParsingFile && (
             <div className="flex items-center gap-2 text-muted-foreground">
@@ -536,16 +545,6 @@ export const ImportDialog = ({ open, onOpenChange, onSuccess }: ImportDialogProp
           {/* Parsed Data Preview */}
           {parsedData && (
             <>
-              <div className="space-y-2">
-                <Label htmlFor="project-name">Project Name</Label>
-                <Input
-                  id="project-name"
-                  value={projectName}
-                  onChange={(e) => setProjectName(e.target.value)}
-                  placeholder="Enter project name"
-                />
-              </div>
-              
               <div className="p-4 rounded-lg bg-muted/50 space-y-3">
                 <div className="flex items-center justify-between">
                   <span className="font-medium">Import Summary</span>
@@ -597,50 +596,91 @@ export const ImportDialog = ({ open, onOpenChange, onSuccess }: ImportDialogProp
                 </ScrollArea>
               </div>
               
-              {/* Import Progress */}
-              {importProject.isPending && (
-                <div className="space-y-2">
-                  <div className="flex items-center justify-between text-sm">
-                    <span>Importing...</span>
-                    <span>{importProgress}%</span>
+              {/* Make it Project Section */}
+              <div className="mt-6 pt-6 border-t border-border">
+                <div className="p-5 rounded-lg bg-primary/10 border border-primary/20 space-y-4">
+                  <div className="flex items-center gap-2">
+                    <CheckCircle2 className="h-5 w-5 text-primary" />
+                    <h3 className="text-lg font-semibold">Make it Project</h3>
                   </div>
-                  <Progress value={importProgress} />
+                  
+                  <div className="space-y-3">
+                    <div className="space-y-2">
+                      <Label className="text-sm font-medium">Project Name</Label>
+                      <Input
+                        id="project-name"
+                        value={projectName}
+                        onChange={(e) => setProjectName(e.target.value)}
+                        placeholder="Enter project name"
+                        className="bg-background"
+                      />
+                    </div>
+                    
+                    <div className="grid grid-cols-2 gap-3 text-sm">
+                      <div className="p-3 rounded bg-background/50 border">
+                        <div className="text-muted-foreground text-xs mb-1">Total Tasks</div>
+                        <div className="font-semibold text-lg">{parsedData.tasks.length}</div>
+                      </div>
+                      <div className="p-3 rounded bg-background/50 border">
+                        <div className="text-muted-foreground text-xs mb-1">Project Type</div>
+                        <div className="font-semibold text-sm">From Import</div>
+                      </div>
+                    </div>
+                    
+                    <div className="p-3 rounded bg-background/50 border">
+                      <div className="text-muted-foreground text-xs mb-1">Description</div>
+                      <div className="text-sm">{parsedData.projectDescription || "No description provided"}</div>
+                    </div>
+                  </div>
+                  
+                  {/* Import Progress */}
+                  {importProject.isPending && (
+                    <div className="space-y-2 pt-2">
+                      <div className="flex items-center justify-between text-sm">
+                        <span>Creating project...</span>
+                        <span>{importProgress}%</span>
+                      </div>
+                      <Progress value={importProgress} />
+                    </div>
+                  )}
+                  
+                  <Button
+                    onClick={() => importProject.mutate()}
+                    disabled={!parsedData || importProject.isPending || !projectName.trim()}
+                    className="w-full gap-2 h-11 font-semibold bg-primary hover:bg-primary/90 shadow-md"
+                    size="lg"
+                  >
+                    {importProject.isPending ? (
+                      <>
+                        <Loader2 className="h-5 w-5 animate-spin" />
+                        Creating Project...
+                      </>
+                    ) : (
+                      <>
+                        <CheckCircle2 className="h-5 w-5" />
+                        Make it Project
+                      </>
+                    )}
+                  </Button>
                 </div>
-              )}
+              </div>
             </>
           )}
           
           {/* Template Download Hint */}
-          {!parsedData && (
-            <div className="p-4 rounded-lg border border-dashed border-muted-foreground/30 text-center">
-              <FileSpreadsheet className="h-10 w-10 text-muted-foreground mx-auto mb-2" />
+          {!parsedData && !file && (
+            <div className="p-4 rounded-lg bg-muted/30 text-center">
               <p className="text-sm text-muted-foreground">
                 Export any project first to get a template Excel file with the correct format
               </p>
             </div>
           )}
-        </div>
+          </div>
+        </ScrollArea>
         
-        <DialogFooter className="gap-3 pt-4">
+        <DialogFooter className="gap-3 pt-4 border-t shrink-0">
           <Button variant="outline" onClick={handleClose} className="h-11 px-6 font-medium">
             Cancel
-          </Button>
-          <Button
-            onClick={() => importProject.mutate()}
-            disabled={!parsedData || importProject.isPending}
-            className="gap-2 h-11 px-6 font-semibold bg-primary hover:bg-primary/90 shadow-md"
-          >
-            {importProject.isPending ? (
-              <>
-                <Loader2 className="h-5 w-5 animate-spin" />
-                Importing...
-              </>
-            ) : (
-              <>
-                <Upload className="h-5 w-5" />
-                Import Project
-              </>
-            )}
           </Button>
         </DialogFooter>
       </DialogContent>

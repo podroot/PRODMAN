@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import {
   Dialog,
@@ -10,9 +10,11 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
-import { Paintbrush, Factory, FlaskConical, Pencil, User, Calendar, Package } from "lucide-react";
+import { Paintbrush, Factory, FlaskConical, Pencil, User, Calendar, Package, Plus, Trash2 } from "lucide-react";
 import { format } from "date-fns";
 import { EditTaskDialog } from "./EditTaskDialog";
+import { CreateTaskDialog } from "./CreateTaskDialog";
+import { toast } from "sonner";
 
 interface Task {
   id: string;
@@ -102,6 +104,8 @@ export const TaskDetailDialog = ({
   projectId,
 }: TaskDetailDialogProps) => {
   const [isEditOpen, setIsEditOpen] = useState(false);
+  const [isCreateSubtaskOpen, setIsCreateSubtaskOpen] = useState(false);
+  const queryClient = useQueryClient();
 
   const { data: team } = useQuery({
     queryKey: ["team", task.team_id],
@@ -116,6 +120,25 @@ export const TaskDetailDialog = ({
       return data;
     },
     enabled: !!task.team_id,
+  });
+
+  const deleteTask = useMutation({
+    mutationFn: async (taskId: string) => {
+      const { error } = await supabase
+        .from("tasks")
+        .delete()
+        .eq("id", taskId);
+      
+      if (error) throw error;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["tasks", projectId] });
+      toast.success("Task deleted successfully");
+      onOpenChange(false);
+    },
+    onError: () => {
+      toast.error("Failed to delete task");
+    },
   });
 
   const StageCircle = ({ 
@@ -220,16 +243,34 @@ export const TaskDetailDialog = ({
       <Dialog open={open && !isEditOpen} onOpenChange={onOpenChange}>
         <DialogContent className="sm:max-w-[800px] max-h-[90vh] overflow-y-auto">
           <DialogHeader>
-            <div className="flex items-center justify-between">
-              <DialogTitle className="text-xl">{task.name}</DialogTitle>
+            <DialogTitle className="text-xl text-center mb-4">{task.name}</DialogTitle>
+            <div className="flex items-center justify-center gap-3">
               <Button 
                 variant="outline" 
                 size="sm" 
-                className="gap-2"
+                className="gap-1.5 h-9 px-4 bg-blue-600 hover:bg-blue-700 text-white border-blue-600 hover:border-blue-700 btn-click-animate relative overflow-hidden"
                 onClick={() => setIsEditOpen(true)}
               >
-                <Pencil className="h-4 w-4" />
-                Edit
+                <Pencil className="h-4 w-4 relative z-10" />
+                <span className="text-sm relative z-10">Edit</span>
+              </Button>
+              <Button 
+                variant="outline" 
+                size="sm" 
+                className="gap-1.5 h-9 px-4 bg-green-500 hover:bg-green-600 text-black border-green-500 hover:border-green-600 btn-click-animate relative overflow-hidden"
+                onClick={() => setIsCreateSubtaskOpen(true)}
+              >
+                <Plus className="h-4 w-4 relative z-10" />
+                <span className="text-sm relative z-10">Add Subtask</span>
+              </Button>
+              <Button 
+                variant="outline" 
+                size="sm" 
+                className="gap-1.5 h-9 px-4 bg-red-600 hover:bg-red-700 text-white border-red-600 hover:border-red-700 btn-click-animate relative overflow-hidden"
+                onClick={() => deleteTask.mutate(task.id)}
+              >
+                <Trash2 className="h-4 w-4 relative z-10" />
+                <span className="text-sm relative z-10">Delete Task</span>
               </Button>
             </div>
           </DialogHeader>
@@ -338,6 +379,13 @@ export const TaskDetailDialog = ({
           projectId={projectId}
         />
       )}
+
+      <CreateTaskDialog
+        open={isCreateSubtaskOpen}
+        onOpenChange={setIsCreateSubtaskOpen}
+        projectId={projectId}
+        parentTaskId={task.id}
+      />
     </>
   );
 };

@@ -3,7 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { Diamond } from "lucide-react";
 import { format, differenceInDays, startOfMonth, endOfMonth, eachDayOfInterval, eachWeekOfInterval, eachMonthOfInterval } from "date-fns";
-import { EditTaskDialog } from "../dialogs/EditTaskDialog";
+import { TaskDetailDialog } from "../dialogs/TaskDetailDialog";
 
 interface GanttViewProps {
   projectId: string;
@@ -15,6 +15,9 @@ interface Task {
   description: string | null;
   assignee: string | null;
   progress: number;
+  design_progress?: number;
+  manufacture_progress?: number;
+  test_progress?: number;
   start_date: string | null;
   end_date: string | null;
   is_milestone: boolean;
@@ -22,26 +25,60 @@ interface Task {
   position: number;
   team_id: string | null;
   parent_id: string | null;
+  children?: Task[];
 }
 
 export const GanttView = ({ projectId }: GanttViewProps) => {
-  const [editingTask, setEditingTask] = useState<Task | null>(null);
+  const [selectedTask, setSelectedTask] = useState<Task | null>(null);
 
-  const { data: tasks = [], isLoading } = useQuery({
+  const { data: allTasks = [], isLoading } = useQuery({
     queryKey: ["tasks", projectId],
     queryFn: async () => {
       const { data, error } = await supabase
         .from("tasks")
         .select("*")
         .eq("project_id", projectId)
-        .not("start_date", "is", null)
-        .not("end_date", "is", null)
-        .order("start_date");
+        .order("position");
       
       if (error) throw error;
       return data as Task[];
     },
   });
+
+  // Build task tree and filter tasks with dates
+  const { tasks, taskMap } = useMemo(() => {
+    const map = new Map<string, Task>();
+    const tasksWithDates: Task[] = [];
+
+    allTasks.forEach(task => {
+      map.set(task.id, { ...task, children: [] });
+    });
+
+    allTasks.forEach(task => {
+      const taskNode = map.get(task.id)!;
+      if (task.parent_id) {
+        const parent = map.get(task.parent_id);
+        if (parent) {
+          parent.children = parent.children || [];
+          parent.children.push(taskNode);
+        }
+      }
+      
+      // Only include tasks with both start and end dates
+      if (task.start_date && task.end_date) {
+        tasksWithDates.push(taskNode);
+      }
+    });
+
+    // Sort by start date
+    tasksWithDates.sort((a, b) => {
+      const dateA = new Date(a.start_date!).getTime();
+      const dateB = new Date(b.start_date!).getTime();
+      return dateA - dateB;
+    });
+
+    return { tasks: tasksWithDates, taskMap: map };
+  }, [allTasks]);
 
   const { minDate, totalDays, dateLabels } = useMemo(() => {
     if (tasks.length === 0) {
@@ -123,10 +160,45 @@ export const GanttView = ({ projectId }: GanttViewProps) => {
     };
   };
 
-  const getProgressGradient = (progress: number) => {
-    if (progress === 0) return "from-slate-400 to-slate-500";
-    if (progress < 50) return "from-rose-400 to-rose-500";
-    if (progress < 100) return "from-amber-400 to-amber-500";
+  // Calculate average progress from D, M, T percentages
+  const calculateAverageProgress = (task: Task): number => {
+    const design = task.design_progress || 0;
+    const manufacture = task.manufacture_progress || 0;
+    const test = task.test_progress || 0;
+    
+    // Calculate average of the three percentages
+    const avg = Math.round((design + manufacture + test) / 3);
+    return Math.max(0, Math.min(100, avg));
+  };
+
+  // Check if task has started (today is on or after start_date)
+  const hasTaskStarted = (task: Task): boolean => {
+    if (!task.start_date) return false;
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    const startDate = new Date(task.start_date);
+    startDate.setHours(0, 0, 0, 0);
+    return today >= startDate;
+  };
+
+  const getProgressGradient = (task: Task) => {
+    const progress = calculateAverageProgress(task);
+    const hasStarted = hasTaskStarted(task);
+    
+    // If task hasn't started yet and progress is 0, show "not started" color
+    if (!hasStarted && progress === 0) {
+      return "from-slate-400 to-slate-500";
+    }
+    
+    // If task has started but progress is 0, show a different color (in-progress but no progress yet)
+    if (hasStarted && progress === 0) {
+      return "from-rose-400 to-rose-500"; // Show as started (red/pink)
+    }
+    
+    // Otherwise use progress-based colors
+    if (progress < 30) return "from-rose-400 to-rose-500";
+    if (progress < 60) return "from-amber-400 to-amber-500";
+    if (progress < 100) return "from-sky-400 to-sky-500";
     return "from-emerald-400 to-emerald-500";
   };
 
@@ -143,9 +215,9 @@ export const GanttView = ({ projectId }: GanttViewProps) => {
       </div>
       
       {/* Chart Container */}
-      <div className="border rounded-2xl bg-card/50 backdrop-blur-sm overflow-hidden shadow-sm">
-        <div className="overflow-x-auto">
-          <div style={{ minWidth: `${300 + timelineMinWidth}px` }}>
+      <div className="border rounded-2xl bg-card/50 backdrop-blur-sm overflow-hidden shadow-sm w-full">
+        <div className="overflow-x-auto w-full">
+          <div style={{ minWidth: `${300 + timelineMinWidth}px`, width: '100%' }}>
             {/* Timeline header */}
             <div className="flex border-b bg-muted/30 sticky top-0 z-10">
               <div className="w-[300px] flex-shrink-0 p-5 font-semibold border-r bg-muted/50 backdrop-blur-sm">
@@ -190,33 +262,34 @@ export const GanttView = ({ projectId }: GanttViewProps) => {
             {/* Task rows */}
             {tasks.map((task, idx) => {
               const position = getTaskPosition(task);
+              const hasParent = task.parent_id && taskMap.has(task.parent_id);
+              const parent = hasParent ? taskMap.get(task.parent_id!) : null;
+              const parentPosition = parent && parent.start_date && parent.end_date ? getTaskPosition(parent) : null;
               
               return (
                 <div 
                   key={task.id} 
                   className="flex border-b border-border/30 hover:bg-muted/30 transition-all duration-200 cursor-pointer group animate-fade-in"
                   style={{ animationDelay: `${idx * 0.03}s` }}
-                  onClick={() => setEditingTask(task)}
+                  onClick={() => setSelectedTask(task)}
                 >
                   {/* Task name column */}
-                  <div className="w-[300px] flex-shrink-0 p-5 border-r border-border/30 bg-card/80">
-                    <div className="flex items-center gap-3">
+                  <div className="w-[350px] flex-shrink-0 p-6 border-r-2 border-border/40 bg-card shadow-sm">
+                    <div className="flex items-start gap-4">
                       {task.is_milestone && (
-                        <div className="w-8 h-8 rounded-lg bg-warning/10 flex items-center justify-center flex-shrink-0">
-                          <Diamond className="h-4 w-4 text-warning fill-warning" />
-                        </div>
+                        <Diamond className="h-5 w-5 text-warning fill-warning flex-shrink-0 mt-0.5" />
                       )}
-                      <div className="min-w-0">
-                        <span className="font-medium truncate block">{task.name}</span>
-                        <div className="text-xs text-muted-foreground mt-0.5">
-                          {task.progress}% complete
+                      <div className="min-w-0 flex-1">
+                        <h3 className="font-bold text-base text-foreground leading-tight truncate mb-1.5">{task.name}</h3>
+                        <div className="text-sm font-semibold text-muted-foreground">
+                          {calculateAverageProgress(task)}% complete
                         </div>
                       </div>
                     </div>
                   </div>
                   
                   {/* Timeline column */}
-                  <div className="flex-1 relative h-[80px]">
+                  <div className="flex-1 relative h-[60px]">
                     {/* Grid lines */}
                     {dateLabels.map((item, i) => (
                       <div
@@ -226,35 +299,79 @@ export const GanttView = ({ projectId }: GanttViewProps) => {
                       />
                     ))}
                     
+                    {/* Connection line from parent */}
+                    {hasParent && parentPosition && (
+                      <>
+                        {/* Horizontal line from parent end to child start */}
+                        <div
+                          className="absolute top-1/2 -translate-y-1/2 pointer-events-none z-0 border-t border-dashed border-muted-foreground/30"
+                          style={{
+                            left: `${parseFloat(parentPosition.left) + parseFloat(parentPosition.width)}%`,
+                            width: `${Math.max(0, parseFloat(position.left) - parseFloat(parentPosition.left) - parseFloat(parentPosition.width))}%`,
+                            height: '1px',
+                          }}
+                        />
+                        {/* Vertical line down to child */}
+                        <div
+                          className="absolute top-0 pointer-events-none z-0 border-l border-dashed border-muted-foreground/30"
+                          style={{
+                            left: `${position.left}`,
+                            width: '1px',
+                            height: '30px',
+                          }}
+                        />
+                      </>
+                    )}
+                    
                     {task.is_milestone ? (
                       <div
-                        className="absolute top-1/2 -translate-y-1/2 -translate-x-1/2 group-hover:scale-125 transition-transform z-10"
-                        style={{ left: position.left }}
+                        className="absolute top-1/2 -translate-y-1/2 h-6 rounded-lg overflow-hidden shadow-md group-hover:shadow-lg group-hover:h-7 transition-all duration-300 z-10 flex items-center"
+                        style={position}
                       >
-                        <div className="w-10 h-10 bg-warning/20 rounded-lg flex items-center justify-center shadow-lg shadow-warning/20">
-                          <Diamond className="h-6 w-6 text-warning fill-warning" />
-                        </div>
+                        {(() => {
+                          const progress = calculateAverageProgress(task);
+                          return (
+                            <div className={`h-full bg-gradient-to-r ${getProgressGradient(task)} relative flex-1`}>
+                              {/* Progress fill - shows completed portion */}
+                              <div 
+                                className="absolute inset-y-0 left-0 bg-white/30"
+                                style={{ width: `${progress}%` }}
+                              />
+                              {/* Shine effect */}
+                              <div className="absolute inset-0 bg-gradient-to-b from-white/20 to-transparent" />
+                            </div>
+                          );
+                        })()}
+                        {/* Small rhombus at the end - no background */}
+                        <Diamond className="h-3 w-3 text-warning fill-warning flex-shrink-0 ml-1" />
                       </div>
                     ) : (
                       <div
-                        className="absolute top-1/2 -translate-y-1/2 h-12 rounded-xl overflow-hidden shadow-md group-hover:shadow-xl group-hover:h-14 transition-all duration-300 z-10"
+                        className="absolute top-1/2 -translate-y-1/2 h-6 rounded-lg overflow-hidden shadow-md group-hover:shadow-lg group-hover:h-7 transition-all duration-300 z-10"
                         style={position}
                       >
-                        <div className={`h-full bg-gradient-to-r ${getProgressGradient(task.progress)} relative`}>
-                          {/* Progress fill */}
-                          <div 
-                            className="absolute inset-y-0 left-0 bg-white/30"
-                            style={{ width: `${task.progress}%` }}
-                          />
-                          {/* Shine effect */}
-                          <div className="absolute inset-0 bg-gradient-to-b from-white/20 to-transparent" />
-                        </div>
-                        {/* Task name overlay */}
-                        <div className="absolute inset-0 flex items-center px-4">
-                          <span className="text-sm font-semibold text-white truncate drop-shadow-sm">
-                            {task.name}
-                          </span>
-                        </div>
+                        {(() => {
+                          const progress = calculateAverageProgress(task);
+                          return (
+                            <>
+                              <div className={`h-full bg-gradient-to-r ${getProgressGradient(task)} relative`}>
+                                {/* Progress fill - shows completed portion */}
+                                <div 
+                                  className="absolute inset-y-0 left-0 bg-white/30"
+                                  style={{ width: `${progress}%` }}
+                                />
+                                {/* Shine effect */}
+                                <div className="absolute inset-0 bg-gradient-to-b from-white/20 to-transparent" />
+                              </div>
+                              {/* Task name overlay */}
+                              <div className="absolute inset-0 flex items-center px-3">
+                                <span className="text-xs font-semibold text-white truncate drop-shadow-sm">
+                                  {task.name}
+                                </span>
+                              </div>
+                            </>
+                          );
+                        })()}
                       </div>
                     )}
                   </div>
@@ -266,23 +383,27 @@ export const GanttView = ({ projectId }: GanttViewProps) => {
       </div>
 
       {/* Legend */}
-      <div className="flex items-center gap-6 text-sm text-muted-foreground px-2">
+      <div className="flex items-center gap-6 text-sm text-muted-foreground px-2 flex-wrap">
         <span className="font-medium text-foreground">Progress:</span>
         <div className="flex items-center gap-2">
           <div className="w-4 h-4 rounded bg-gradient-to-r from-slate-400 to-slate-500" />
-          <span>Not Started</span>
+          <span>0%</span>
         </div>
         <div className="flex items-center gap-2">
           <div className="w-4 h-4 rounded bg-gradient-to-r from-rose-400 to-rose-500" />
-          <span>&lt;50%</span>
+          <span>&lt;30%</span>
         </div>
         <div className="flex items-center gap-2">
           <div className="w-4 h-4 rounded bg-gradient-to-r from-amber-400 to-amber-500" />
+          <span>&lt;60%</span>
+        </div>
+        <div className="flex items-center gap-2">
+          <div className="w-4 h-4 rounded bg-gradient-to-r from-sky-400 to-sky-500" />
           <span>&lt;100%</span>
         </div>
         <div className="flex items-center gap-2">
           <div className="w-4 h-4 rounded bg-gradient-to-r from-emerald-400 to-emerald-500" />
-          <span>Complete</span>
+          <span>100%</span>
         </div>
         <div className="flex items-center gap-2 ml-4">
           <Diamond className="h-4 w-4 text-warning fill-warning" />
@@ -290,11 +411,11 @@ export const GanttView = ({ projectId }: GanttViewProps) => {
         </div>
       </div>
 
-      {editingTask && (
-        <EditTaskDialog
-          task={editingTask}
-          open={!!editingTask}
-          onOpenChange={(open) => !open && setEditingTask(null)}
+      {selectedTask && (
+        <TaskDetailDialog
+          task={selectedTask}
+          open={!!selectedTask}
+          onOpenChange={(open) => !open && setSelectedTask(null)}
           projectId={projectId}
         />
       )}

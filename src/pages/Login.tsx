@@ -6,7 +6,6 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { toast } from "@/hooks/use-toast";
-import { Lock } from "lucide-react";
 
 const Login = () => {
   const [username, setUsername] = useState("");
@@ -15,93 +14,93 @@ const Login = () => {
   const { login } = useAuth();
   const navigate = useNavigate();
 
-  const handleLogin = async (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    
-    if (!username || !pin) {
-      toast({
-        title: "Error",
-        description: "Please enter both username and PIN",
-        variant: "destructive",
-      });
-      return;
-    }
-
-    if (pin.length !== 4 || !/^\d+$/.test(pin)) {
-      toast({
-        title: "Error",
-        description: "PIN must be exactly 4 digits",
-        variant: "destructive",
-      });
-      return;
-    }
-
     setIsLoading(true);
-    const result = await login(username, pin);
-    setIsLoading(false);
 
+    const result = await login(username, pin);
+    
+    setIsLoading(false);
+    
     if (result.success) {
-      toast({
-        title: "Success",
-        description: "Login successful",
-      });
       navigate("/");
     } else {
       toast({
-        title: "Error",
-        description: result.error || "Login failed",
+        title: "Login Failed",
+        description: result.error || "Invalid credentials",
         variant: "destructive",
       });
     }
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-background via-primary/5 to-secondary/5">
-      <Card className="w-full max-w-md shadow-xl">
-        <CardHeader className="space-y-1 text-center">
-          <div className="flex justify-center mb-4">
-            <div className="h-16 w-16 rounded-full bg-gradient-to-br from-primary to-secondary flex items-center justify-center">
-              <Lock className="h-8 w-8 text-primary-foreground" />
-            </div>
+    <div className="min-h-screen bg-gradient-mesh flex items-center justify-center p-4 relative overflow-hidden">
+      <div className="absolute inset-0 space-stars-bg-light opacity-60" />
+      <div className="w-full max-w-md space-y-8 relative z-10">
+        <div className="text-center space-y-4">
+          <div className="flex justify-center">
+            <img 
+              src="/logo.jpg" 
+              alt="ProdMan Logo" 
+              className="h-24 w-24 object-contain"
+            />
           </div>
-          <CardTitle className="text-3xl font-bold bg-gradient-to-r from-primary to-secondary bg-clip-text text-transparent">
-            ProjectFlow
-          </CardTitle>
-          <CardDescription>Enter your credentials to access the system</CardDescription>
-        </CardHeader>
-        <CardContent>
-          <form onSubmit={handleLogin} className="space-y-4">
-            <div className="space-y-2">
-              <Label htmlFor="username">Username</Label>
-              <Input
-                id="username"
-                type="text"
-                placeholder="Enter username"
-                value={username}
-                onChange={(e) => setUsername(e.target.value)}
+          <h1 className="prodman-login-asteroid text-6xl font-extrabold text-foreground uppercase tracking-tight">
+            PRODMAN
+          </h1>
+        </div>
+
+        <Card className="glass relative overflow-hidden">
+          <div className="absolute inset-0 space-stars-bg-light opacity-50" />
+          <CardHeader className="relative z-10">
+            <CardTitle>Login</CardTitle>
+            <CardDescription>
+              Enter your username and PIN to access your account
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="relative z-10">
+            <form onSubmit={handleSubmit} className="space-y-4">
+              <div className="space-y-2">
+                <Label htmlFor="username">Username</Label>
+                <Input
+                  id="username"
+                  type="text"
+                  value={username}
+                  onChange={(e) => setUsername(e.target.value)}
+                  placeholder="Enter username"
+                  required
+                  disabled={isLoading}
+                  autoComplete="username"
+                />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="pin">PIN</Label>
+                <Input
+                  id="pin"
+                  type="password"
+                  value={pin}
+                  onChange={(e) => setPin(e.target.value)}
+                  placeholder="Enter 4-digit PIN"
+                  maxLength={4}
+                  required
+                  disabled={isLoading}
+                  autoComplete="current-password"
+                />
+              </div>
+              <Button
+                type="submit"
+                className="w-full"
                 disabled={isLoading}
-              />
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="pin">4-Digit PIN</Label>
-              <Input
-                id="pin"
-                type="password"
-                placeholder="Enter 4-digit PIN"
-                value={pin}
-                onChange={(e) => setPin(e.target.value)}
-                maxLength={4}
-                disabled={isLoading}
-              />
-            </div>
-            <Button type="submit" className="w-full" disabled={isLoading}>
-              {isLoading ? "Logging in..." : "Login"}
-            </Button>
-          </form>
-        </CardContent>
-      </Card>
+              >
+                {isLoading ? "Logging in..." : "Login"}
+              </Button>
+            </form>
+          </CardContent>
+        </Card>
+      </div>
     </div>
   );
 };
 
 export default Login;
+

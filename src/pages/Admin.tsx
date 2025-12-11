@@ -3,7 +3,7 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/contexts/AuthContext";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useLocation } from "react-router-dom";
 import { Plus, Edit, Trash2, ArrowLeft } from "lucide-react";
 import { toast } from "@/hooks/use-toast";
 import {
@@ -21,9 +21,11 @@ import { EditUserDialog } from "@/components/dialogs/EditUserDialog";
 const Admin = () => {
   const { user } = useAuth();
   const navigate = useNavigate();
+  const location = useLocation();
   const queryClient = useQueryClient();
   const [isCreateOpen, setIsCreateOpen] = useState(false);
   const [editingUser, setEditingUser] = useState<any>(null);
+  const selectedProjectId = (location.state as any)?.selectedProjectId || null;
 
   // Redirect if not admin
   if (user?.role !== "admin") {
@@ -60,7 +62,7 @@ const Admin = () => {
         <div className="container mx-auto px-4 py-4">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-4">
-              <Button variant="ghost" onClick={() => navigate("/")} className="gap-2">
+              <Button variant="ghost" onClick={() => navigate("/", { state: { selectedProjectId } })} className="gap-2">
                 <ArrowLeft className="h-4 w-4" />
                 Back
               </Button>

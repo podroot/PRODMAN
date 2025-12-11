@@ -63,15 +63,28 @@ const stages = [
   { id: "completed", label: "Completed", progressRange: [100, 100], targetProgress: 100, color: "bg-emerald-500" },
 ];
 
+// Calculate average progress from D, M, T percentages (same as Gantt view)
+const calculateAverageProgress = (task: Task): number => {
+  const design = task.design_progress || 0;
+  const manufacture = task.manufacture_progress || 0;
+  const test = task.test_progress || 0;
+  
+  // Calculate average of the three percentages
+  const avg = Math.round((design + manufacture + test) / 3);
+  return Math.max(0, Math.min(100, avg));
+};
+
 const DMTMiniProgress = ({ task }: { task: Task }) => (
   <TooltipProvider>
-    <div className="flex items-center gap-2 mt-3">
+    <div className="flex items-center gap-1.5 mt-2">
       <Tooltip>
         <TooltipTrigger asChild>
           <div className="flex-1">
             <div className="flex items-center gap-1 mb-1">
-              <Paintbrush className="h-3 w-3 text-design" />
-              <span className="text-[10px] text-muted-foreground">{task.design_progress || 0}%</span>
+              <div className="w-6 h-6 rounded-md bg-design flex items-center justify-center shadow-sm shadow-design/20">
+                <span className="text-[10px] font-bold text-design-foreground">D</span>
+              </div>
+              <span className="text-[9px] font-medium text-muted-foreground">{task.design_progress || 0}%</span>
             </div>
             <div className="h-1.5 bg-design/20 rounded-full overflow-hidden">
               <div 
@@ -88,8 +101,10 @@ const DMTMiniProgress = ({ task }: { task: Task }) => (
         <TooltipTrigger asChild>
           <div className="flex-1">
             <div className="flex items-center gap-1 mb-1">
-              <Factory className="h-3 w-3 text-manufacture" />
-              <span className="text-[10px] text-muted-foreground">{task.manufacture_progress || 0}%</span>
+              <div className="w-6 h-6 rounded-md bg-manufacture flex items-center justify-center shadow-sm shadow-manufacture/20">
+                <span className="text-[10px] font-bold text-manufacture-foreground">M</span>
+              </div>
+              <span className="text-[9px] font-medium text-muted-foreground">{task.manufacture_progress || 0}%</span>
             </div>
             <div className="h-1.5 bg-manufacture/20 rounded-full overflow-hidden">
               <div 
@@ -106,8 +121,10 @@ const DMTMiniProgress = ({ task }: { task: Task }) => (
         <TooltipTrigger asChild>
           <div className="flex-1">
             <div className="flex items-center gap-1 mb-1">
-              <FlaskConical className="h-3 w-3 text-test" />
-              <span className="text-[10px] text-muted-foreground">{task.test_progress || 0}%</span>
+              <div className="w-6 h-6 rounded-md bg-test flex items-center justify-center shadow-sm shadow-test/20">
+                <span className="text-[10px] font-bold text-test-foreground">T</span>
+              </div>
+              <span className="text-[9px] font-medium text-muted-foreground">{task.test_progress || 0}%</span>
             </div>
             <div className="h-1.5 bg-test/20 rounded-full overflow-hidden">
               <div 
@@ -139,60 +156,74 @@ const TaskCard = ({ task, onClick }: { task: Task; onClick: () => void }) => {
     opacity: isDragging ? 0.5 : 1,
   };
 
+  const avgProgress = calculateAverageProgress(task);
+
   return (
     <Card
       ref={setNodeRef}
       style={style}
-      className="cursor-pointer hover:shadow-lg hover:-translate-y-1 transition-all duration-300 group border-border/50 bg-card"
+      className="cursor-pointer hover:shadow-xl hover:-translate-y-1 transition-all duration-300 group border-2 border-border/50 bg-card w-full"
       onClick={onClick}
     >
-      <CardHeader className="p-4 pb-3">
-        <CardTitle className="text-sm flex items-center gap-2">
+      <CardHeader className="p-4 pb-3 border-b border-border/30">
+        <CardTitle className="text-sm font-semibold flex items-center gap-2 leading-tight w-full">
           <div
             {...attributes}
             {...listeners}
-            className="cursor-grab active:cursor-grabbing opacity-0 group-hover:opacity-100 transition-opacity -ml-1"
+            className="cursor-grab active:cursor-grabbing opacity-0 group-hover:opacity-100 transition-opacity flex-shrink-0"
             onClick={(e) => e.stopPropagation()}
           >
             <GripVertical className="h-4 w-4 text-muted-foreground" />
           </div>
           {task.is_milestone && (
-            <div className="w-6 h-6 rounded-md bg-warning/10 flex items-center justify-center">
+            <div className="w-6 h-6 rounded-lg bg-warning/15 border border-warning/30 flex items-center justify-center flex-shrink-0">
               <Diamond className="h-3 w-3 text-warning fill-warning" />
             </div>
           )}
-          <span className="truncate font-medium">{task.name}</span>
+          <span className="font-semibold text-foreground flex-1 min-w-0 text-left line-clamp-2">{task.name}</span>
         </CardTitle>
       </CardHeader>
-      <CardContent className="p-4 pt-0 space-y-3">
+      <CardContent className="p-5 space-y-4">
+        {/* Description */}
         {task.description && (
-          <p className="text-xs text-muted-foreground line-clamp-2 leading-relaxed">
-            {task.description}
-          </p>
+          <div className="w-full">
+            <p className="text-sm text-muted-foreground line-clamp-2 leading-relaxed">
+              {task.description}
+            </p>
+          </div>
         )}
-        
-        <div className="flex items-center gap-3">
-          <Progress value={task.progress} className="h-2 flex-1" />
-          <span className="text-xs font-semibold w-10 text-right">{task.progress}%</span>
+
+        {/* Overall Progress */}
+        <div className="space-y-2">
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-semibold text-muted-foreground">Overall Progress</span>
+            <span className="text-xs font-bold text-foreground">{avgProgress}%</span>
+          </div>
+          <Progress value={avgProgress} className="h-3 w-full" />
         </div>
 
-        <DMTMiniProgress task={task} />
+        {/* DMT Progress */}
+        <div className="pt-2 border-t border-border/30">
+          <div className="space-y-3">
+            <span className="text-xs font-semibold text-muted-foreground block mb-1">DMT Progress</span>
+            <DMTMiniProgress task={task} />
+          </div>
+        </div>
 
-        <div className="flex items-center justify-between pt-2 border-t border-border/50">
-          {task.assignee ? (
-            <div className="flex items-center gap-2">
-              <div className="w-6 h-6 rounded-full bg-primary/10 flex items-center justify-center">
-                <User className="h-3 w-3 text-primary" />
+        {/* Footer: Assignee and Date */}
+        <div className="flex items-center gap-3 pt-2 border-t border-border/30">
+          {task.assignee && (
+            <div className="flex items-center gap-2 px-3 py-2 rounded-lg bg-primary/5 border border-primary/20 flex-1 min-w-0">
+              <div className="w-7 h-7 rounded-full bg-primary/20 flex items-center justify-center flex-shrink-0">
+                <User className="h-4 w-4 text-primary" />
               </div>
-              <span className="text-xs font-medium truncate max-w-[80px]">{task.assignee}</span>
+              <span className="text-xs font-semibold truncate">{task.assignee}</span>
             </div>
-          ) : (
-            <div />
           )}
           
           {task.end_date && (
-            <div className="flex items-center gap-1 text-xs text-muted-foreground">
-              <Calendar className="h-3 w-3" />
+            <div className="flex items-center gap-2 px-3 py-2 rounded-lg bg-muted/50 border border-border/30 text-xs font-medium text-muted-foreground whitespace-nowrap">
+              <Calendar className="h-4 w-4" />
               <span>{format(new Date(task.end_date), "MMM d")}</span>
             </div>
           )}
@@ -249,15 +280,17 @@ export const KanbanView = ({ projectId }: KanbanViewProps) => {
   });
 
   const getTasksByStage = (progressRange: number[]) => {
-    return tasks.filter(
-      task => task.progress >= progressRange[0] && task.progress <= progressRange[1]
-    );
+    return tasks.filter(task => {
+      const avgProgress = calculateAverageProgress(task);
+      return avgProgress >= progressRange[0] && avgProgress <= progressRange[1];
+    });
   };
 
   const findStageByTaskId = (taskId: string) => {
     const task = tasks.find(t => t.id === taskId);
     if (!task) return null;
-    return stages.find(s => task.progress >= s.progressRange[0] && task.progress <= s.progressRange[1]);
+    const avgProgress = calculateAverageProgress(task);
+    return stages.find(s => avgProgress >= s.progressRange[0] && avgProgress <= s.progressRange[1]);
   };
 
   const handleDragStart = (event: DragStartEvent) => {
@@ -324,7 +357,7 @@ export const KanbanView = ({ projectId }: KanbanViewProps) => {
         onDragStart={handleDragStart}
         onDragEnd={handleDragEnd}
       >
-        <div className="grid grid-cols-1 md:grid-cols-3 lg:grid-cols-5 gap-6">
+        <div className="grid grid-cols-1 md:grid-cols-3 lg:grid-cols-5 gap-6 w-full">
           {stages.map((stage, stageIdx) => {
             const stageTasks = getTasksByStage(stage.progressRange);
             
@@ -352,7 +385,7 @@ export const KanbanView = ({ projectId }: KanbanViewProps) => {
                   id={stage.id}
                 >
                   <div
-                    className="space-y-3 min-h-[300px] bg-muted/30 rounded-2xl p-4 transition-colors border border-border/30"
+                    className="space-y-4 min-h-[300px] bg-muted/30 rounded-2xl p-4 transition-colors border border-border/30"
                     data-stage={stage.id}
                   >
                     {stageTasks.map((task, idx) => (
@@ -368,14 +401,6 @@ export const KanbanView = ({ projectId }: KanbanViewProps) => {
                       </div>
                     ))}
                     
-                    {stageTasks.length === 0 && (
-                      <div className="flex flex-col items-center justify-center py-12 text-center border-2 border-dashed border-border/50 rounded-xl">
-                        <div className={`w-10 h-10 rounded-xl ${stage.color}/10 flex items-center justify-center mb-2`}>
-                          <div className={`w-3 h-3 rounded-full ${stage.color}`} />
-                        </div>
-                        <span className="text-sm text-muted-foreground">Drop tasks here</span>
-                      </div>
-                    )}
                   </div>
                 </SortableContext>
               </div>
@@ -396,8 +421,8 @@ export const KanbanView = ({ projectId }: KanbanViewProps) => {
               </CardHeader>
               <CardContent className="p-4 pt-0">
                 <div className="flex items-center gap-2">
-                  <Progress value={activeTask.progress} className="h-2 flex-1" />
-                  <span className="text-xs font-semibold">{activeTask.progress}%</span>
+                  <Progress value={calculateAverageProgress(activeTask)} className="h-2 flex-1" />
+                  <span className="text-xs font-semibold">{calculateAverageProgress(activeTask)}%</span>
                 </div>
               </CardContent>
             </Card>
