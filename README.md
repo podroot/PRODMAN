@@ -1,4 +1,4 @@
-# ProjectFlow - Project Management System
+# ProdMan - Project Management System
 
 A powerful project management application built with React, TypeScript, Vite, and Supabase.
 
@@ -10,7 +10,7 @@ A powerful project management application built with React, TypeScript, Vite, an
 - 📈 **Progress Tracking**: DMT (Design, Manufacture, Test) progress tracking
 - 👥 **Team Collaboration**: Team and user management
 - 🔐 **Authentication**: Secure user authentication
-- 🎨 **Modern UI**: Beautiful, spacious, and captivating interface
+- 🎨 **Modern UI**: Beautiful beige-themed interface with space animations
 
 ## Quick Start
 
@@ -24,8 +24,8 @@ A powerful project management application built with React, TypeScript, Vite, an
 
 ```bash
 # Clone the repository
-git clone https://github.com/pranav-sheshendra/infinite-canvas.git
-cd infinite-canvas
+git clone https://github.com/pranav-sheshendra/ProdMan.git
+cd ProdMan
 
 # Install dependencies
 npm install
@@ -67,7 +67,7 @@ This project includes GitHub Actions for automated database migrations:
 ## Project Structure
 
 ```
-infinite-canvas/
+ProdMan/
 ├── src/
 │   ├── components/      # React components
 │   │   ├── views/       # List, Kanban, Gantt, Tree views
@@ -140,4 +140,4 @@ For issues and questions:
 
 ---
 
-Built with ❤️ using Lovable.dev
+Built with ❤️ for ProjectFlow/ProdMan
