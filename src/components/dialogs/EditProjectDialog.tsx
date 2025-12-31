@@ -18,6 +18,7 @@ import { toast } from "sonner";
 interface Project {
   id: string;
   name: string;
+  task_name?: string | null;
   description: string | null;
 }
 
@@ -39,19 +40,43 @@ export const EditProjectDialog = ({ project, open, onOpenChange }: EditProjectDi
 
   const updateProject = useMutation({
     mutationFn: async () => {
+      const oldProjectName = project.task_name || project.name;
+      const newProjectName = name.trim();
+      
+      // Update project with both name and task_name
       const { data, error } = await supabase
         .from("projects")
-        .update({ name, description: description || null })
+        .update({ 
+          name: newProjectName,
+          task_name: newProjectName, // Update task_name as well
+          description: description || null 
+        })
         .eq("id", project.id)
         .select()
         .single();
       
       if (error) throw error;
+      
+      // Update all tasks that have parent_task = old project name
+      if (oldProjectName !== newProjectName) {
+        const { error: tasksError } = await supabase
+          .from("tasks")
+          .update({ parent_task: newProjectName })
+          .eq("parent_task", oldProjectName);
+        
+        if (tasksError) {
+          console.error("Error updating tasks parent_task:", tasksError);
+          // Don't throw - project update succeeded, just log the error
+        }
+      }
+      
       return data;
     },
     onSuccess: () => {
+      // Invalidate all relevant queries to refresh all views
       queryClient.invalidateQueries({ queryKey: ["projects"] });
       queryClient.invalidateQueries({ queryKey: ["project", project.id] });
+      queryClient.invalidateQueries({ queryKey: ["tasks"] }); // Invalidate all task queries
       toast.success("Project updated successfully!");
       onOpenChange(false);
     },

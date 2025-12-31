@@ -190,16 +190,85 @@ export const TreeView = ({ projectId }: TreeViewProps) => {
 
   const deleteTask = useMutation({
     mutationFn: async (taskId: string) => {
-      const { error } = await supabase
+      // First, get the task to find its task_name
+      const { data: taskToDelete, error: fetchError } = await supabase
         .from("tasks")
-        .delete()
-        .eq("id", taskId);
+        .select("task_name")
+        .eq("id", taskId)
+        .single();
       
-      if (error) throw error;
+      if (fetchError) {
+        throw new Error(`Failed to fetch task: ${fetchError.message}`);
+      }
+      
+      if (!taskToDelete || !taskToDelete.task_name) {
+        throw new Error("Task not found or missing task_name");
+      }
+      
+      const taskName = taskToDelete.task_name;
+      
+      // Collect all subtask names to delete (recursively)
+      const taskNamesToDelete = new Set<string>();
+      taskNamesToDelete.add(taskName); // Include the task itself
+      
+      // Recursively find all subtasks
+      let foundNewTasks = true;
+      let iterations = 0;
+      const maxIterations = 100; // Safety limit
+      
+      while (foundNewTasks && iterations < maxIterations) {
+        foundNewTasks = false;
+        iterations++;
+        const currentTaskNames = Array.from(taskNamesToDelete);
+        
+        // Fetch all subtasks in one query
+        const { data: allSubtasks } = await supabase
+          .from("tasks")
+          .select("task_name")
+          .in("parent_task", currentTaskNames);
+        
+        if (allSubtasks && allSubtasks.length > 0) {
+          for (const subtask of allSubtasks) {
+            if (subtask.task_name && !taskNamesToDelete.has(subtask.task_name)) {
+              taskNamesToDelete.add(subtask.task_name);
+              foundNewTasks = true;
+            }
+          }
+        }
+      }
+      
+      // Delete all tasks (including the original and all subtasks)
+      if (taskNamesToDelete.size > 0) {
+        const taskNamesArray = Array.from(taskNamesToDelete);
+        
+        // Delete in batches to avoid query size limits
+        const batchSize = 100;
+        for (let i = 0; i < taskNamesArray.length; i += batchSize) {
+          const batch = taskNamesArray.slice(i, i + batchSize);
+          const { error: deleteError } = await supabase
+            .from("tasks")
+            .delete()
+            .in("task_name", batch);
+          
+          if (deleteError) {
+            throw new Error(`Failed to delete tasks: ${deleteError.message}`);
+          }
+        }
+      }
+      
+      return { deletedCount: taskNamesToDelete.size };
     },
-    onSuccess: () => {
+    onSuccess: (result) => {
       queryClient.invalidateQueries({ queryKey: ["tasks", projectId] });
-      toast.success("Task deleted successfully");
+      const message = result.deletedCount > 1 
+        ? `Task and ${result.deletedCount - 1} subtask(s) deleted successfully`
+        : "Task deleted successfully";
+      toast.success(message);
+    },
+    onError: (error: any) => {
+      const errorMessage = error?.message || "Unknown error occurred";
+      toast.error(`Failed to delete task: ${errorMessage}`);
+      console.error("Delete task error:", error);
     },
   });
 
@@ -719,16 +788,6 @@ export const TreeView = ({ projectId }: TreeViewProps) => {
                 }}
               >
                 Edit
-              </div>
-              <div
-                className="px-2 py-1.5 text-sm cursor-pointer hover:bg-accent rounded-sm"
-                onClick={() => {
-                  setParentTaskId(menuTask.id);
-                  setIsCreateDialogOpen(true);
-                  setMenuTask(null);
-                }}
-              >
-                Add Subtask
               </div>
               <div
                 className="px-2 py-1.5 text-sm cursor-pointer hover:bg-accent rounded-sm text-destructive"

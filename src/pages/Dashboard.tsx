@@ -52,24 +52,11 @@ const Dashboard = () => {
   };
 
   return (
-    <div className="min-h-screen bg-gradient-mesh">
+    <div className="min-h-screen dark-space-bg relative">
       {/* Header */}
       <header className="sticky top-0 z-50 glass border-b shadow-sm relative">
-        <div className="absolute inset-0 fluid-brown-bg-header" />
-        <div className="absolute inset-0 asteroids-planets-bg-header overflow-hidden">
-          {/* Brown asteroids */}
-          <div className="asteroid-header asteroid-header-1" />
-          <div className="asteroid-header asteroid-header-2" />
-          <div className="asteroid-header asteroid-header-3" />
-          <div className="asteroid-header asteroid-header-4" />
-          <div className="asteroid-header asteroid-header-5" />
-          <div className="asteroid-header asteroid-header-6" />
-          {/* Planets */}
-          <div className="planet-header planet-header-1" />
-          <div className="planet-header planet-header-2" />
-          <div className="planet-header planet-header-3" />
-          <div className="planet-header planet-header-4" />
-        </div>
+        <div className="absolute inset-0 header-dark-space-bg" />
+        <div className="absolute inset-0 header-stars-bg" />
         <div className="container mx-auto px-6 py-5 relative z-10">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-4">
@@ -235,11 +222,8 @@ const Dashboard = () => {
 
               {/* Center: ProdMan */}
               <div className="flex items-center gap-3 flex-1 justify-center relative">
-                <h1 className={`${selectedProjectId 
-                  ? 'text-4xl font-bold prodman-selected relative z-10' 
-                  : 'text-5xl font-extrabold uppercase tracking-tight prodman-text'
-                }`}>
-                  {selectedProjectId ? 'ProdMan' : 'PRODMAN'}
+                <h1 className="prodman-topbar relative z-10">
+                  PRODMAN
                 </h1>
               </div>
 
@@ -253,7 +237,7 @@ const Dashboard = () => {
 
               {/* Right: SKYROOT text with rotating orbit ring and satellites - rightmost end */}
               <div className="absolute right-4 top-1/2 -translate-y-1/2">
-                <div className="relative px-2 py-1 rounded-lg overflow-visible flex items-center justify-center" style={{ minWidth: '160px', minHeight: '80px' }}>
+                <div className="relative px-2 py-1 overflow-visible flex items-center justify-center" style={{ minWidth: '160px', minHeight: '80px' }}>
                   {/* Fixed satellites around SKYROOT text */}
                   <div className="skyroot-orbit-container">
                     <div className="skyroot-orbit-ring">
@@ -315,17 +299,21 @@ const Dashboard = () => {
       </header>
 
       {/* Main Content */}
-      <main className="container mx-auto px-6 py-8">
+      <main className="container mx-auto px-6 py-8 relative z-10">
         {!selectedProjectId ? (
           <div className="flex flex-col items-center justify-center min-h-[70vh] text-center animate-fade-in">
             <div className="relative mb-8">
               <div className="absolute inset-0 bg-gradient-to-r from-primary/20 to-secondary/20 blur-3xl rounded-full" />
               <div className="relative w-32 h-32 rounded-3xl bg-gradient-to-br from-primary/10 to-secondary/10 flex items-center justify-center border border-primary/20">
-                <BarChart3 className="h-16 w-16 text-primary/60" />
+                <img 
+                  src="/logo.jpg" 
+                  alt="ProdMan Logo" 
+                  className="w-24 h-24 object-contain"
+                />
               </div>
             </div>
-            <h2 className="text-4xl font-bold mb-4 text-gradient">
-              Welcome to ProdMan
+            <h2 className="prodman-main-menu mb-4">
+              Welcome to PRODMAN
             </h2>
             <p className="text-lg text-muted-foreground max-w-lg mb-10 leading-relaxed">
               Your powerful project management solution. Create projects, track tasks, 
@@ -335,7 +323,7 @@ const Dashboard = () => {
               <Button 
                 onClick={() => setIsCreateProjectOpen(true)} 
                 size="lg" 
-                className="gap-2 text-base px-8 h-14 font-semibold shadow-xl shadow-primary/30 bg-primary hover:bg-primary/90"
+                className="gap-2 text-base px-8 h-14 font-semibold shining-grey-button"
               >
                 <Plus className="h-5 w-5" />
                 Create New Project

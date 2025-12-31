@@ -32,6 +32,14 @@ export const CreateUserDialog = ({ open, onOpenChange }: CreateUserDialogProps) 
   const [fullName, setFullName] = useState("");
   const [role, setRole] = useState<"admin" | "user">("user");
 
+  // Handle PIN input - only allow numeric digits, max 4 digits
+  const handlePinChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const value = e.target.value;
+    // Only allow numeric digits (0-9) and limit to 4 characters
+    const numericValue = value.replace(/[^0-9]/g, '').slice(0, 4);
+    setPin(numericValue);
+  };
+
   const createMutation = useMutation({
     mutationFn: async () => {
       if (!username || !pin || !empId) {
@@ -98,12 +106,20 @@ export const CreateUserDialog = ({ open, onOpenChange }: CreateUserDialogProps) 
             <Label htmlFor="pin">4-Digit PIN</Label>
             <Input
               id="pin"
-              type="password"
+              type="text"
+              inputMode="numeric"
+              pattern="[0-9]{4}"
               value={pin}
-              onChange={(e) => setPin(e.target.value)}
+              onChange={handlePinChange}
               maxLength={4}
               placeholder="Enter 4-digit PIN"
+              className="font-mono text-center text-lg tracking-widest"
             />
+            {pin.length > 0 && pin.length < 4 && (
+              <p className="text-xs text-muted-foreground">
+                {4 - pin.length} digit{4 - pin.length !== 1 ? 's' : ''} remaining
+              </p>
+            )}
           </div>
           <div className="space-y-2">
             <Label htmlFor="fullName">Full Name (Optional)</Label>

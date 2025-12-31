@@ -30,7 +30,13 @@ export const CreateProjectDialog = ({ open, onOpenChange, onSuccess }: CreatePro
     mutationFn: async () => {
       const { data, error } = await supabase
         .from("projects")
-        .insert({ name, description })
+        .insert({ 
+          name, 
+          description,
+          task_name: name, // Set task_name = name
+          task_position: 0, // Always 0 for projects
+          parent_task: null // NULL for projects
+        })
         .select()
         .single();
       

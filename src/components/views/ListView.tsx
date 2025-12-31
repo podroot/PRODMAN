@@ -3,16 +3,10 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { Plus, ChevronRight, ChevronDown, MoreHorizontal, Calendar, User, Diamond, Paintbrush, Factory, FlaskConical, TreePine } from "lucide-react";
+import { ChevronRight, ChevronDown, Calendar, User, Diamond, Paintbrush, Factory, FlaskConical, TreePine, Plus } from "lucide-react";
 import { CreateTaskDialog } from "../dialogs/CreateTaskDialog";
 import { TaskDetailDialog } from "../dialogs/TaskDetailDialog";
 import { format } from "date-fns";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
 import {
   Tooltip,
   TooltipContent,
@@ -28,17 +22,22 @@ interface ListViewProps {
 interface Task {
   id: string;
   name: string;
+  task_name?: string;
+  task_position?: number;
   description: string | null;
   assignee: string | null;
   progress: number;
   design_progress?: number;
   manufacture_progress?: number;
+  manufacturing_progress?: number;
   test_progress?: number;
+  testing_progress?: number;
   start_date: string | null;
   end_date: string | null;
   team_id: string | null;
   is_milestone: boolean;
   parent_id: string | null;
+  parent_task?: string | null;
   parts_bom?: any;
   children?: Task[];
 }
@@ -51,7 +50,7 @@ export const ListView = ({ projectId }: ListViewProps) => {
   const queryClient = useQueryClient();
 
   // Get project info
-  const { data: project } = useQuery({
+  const { data: project, error: projectError } = useQuery({
     queryKey: ["project", projectId],
     queryFn: async () => {
       const { data, error } = await supabase
@@ -60,188 +59,423 @@ export const ListView = ({ projectId }: ListViewProps) => {
         .eq("id", projectId)
         .single();
       
-      if (error) throw error;
+      if (error) {
+        console.error("Error fetching project:", error);
+        throw error;
+      }
+      console.log("Fetched project:", data);
       return data;
     },
     enabled: !!projectId,
+    retry: 1,
   });
 
-  const { data: tasks = [], isLoading } = useQuery({
-    queryKey: ["tasks", projectId],
+  // Get all tasks for this project (tasks where parent_task = project name or project_id matches)
+  const { data: tasks = [], isLoading, error: tasksError } = useQuery({
+    queryKey: ["tasks", projectId, project?.task_name, project?.id],
     queryFn: async () => {
-      const { data, error } = await supabase
-        .from("tasks")
-        .select("*")
-        .eq("project_id", projectId)
-        .order("position");
-      
-      if (error) throw error;
-      return data;
-    },
-  });
-
-  // Create or get project task
-  const { data: projectTask } = useQuery({
-    queryKey: ["projectTask", projectId],
-    queryFn: async () => {
-      // Check if project task exists (task with name matching project name and no parent)
-      const { data: existing } = await supabase
-        .from("tasks")
-        .select("*")
-        .eq("project_id", projectId)
-        .is("parent_id", null)
-        .eq("name", project?.name || "")
-        .maybeSingle();
-      
-      if (existing) return existing;
-      
-      // Create project task if it doesn't exist
-      if (project) {
-        const { data: newTask, error } = await supabase
-          .from("tasks")
-          .insert({
-            project_id: projectId,
-            parent_id: null,
-            name: project.name,
-            description: project.description || null,
-            progress: 0,
-            position: -1, // Special position for project task
-          })
-          .select()
-          .single();
-        
-        if (error) throw error;
-        return newTask;
+      if (!project) {
+        console.log("No project, returning empty array");
+        return [];
       }
-      return null;
+      
+      // Try to get tasks using project_id first (new approach)
+      // Then fallback to parent_task = project.task_name (old approach)
+      let directTasks: any[] = [];
+      let directError: any = null;
+      
+      // Method 1: Use project_id if available
+      if (project.id) {
+        const { data, error } = await supabase
+          .from("tasks")
+          .select("*")
+          .eq("project_id", project.id)
+          .order("task_position", { ascending: true });
+        
+        if (!error && data && data.length > 0) {
+          directTasks = data;
+          console.log(`Found ${data.length} tasks using project_id`);
+        } else {
+          directError = error;
+        }
+      }
+      
+      // Method 2: Fallback to parent_task = project.task_name
+      if (directTasks.length === 0 && project.task_name) {
+        const { data, error } = await supabase
+          .from("tasks")
+          .select("*")
+          .eq("parent_task", project.task_name)
+          .order("task_position", { ascending: true });
+        
+        if (!error && data) {
+          directTasks = data;
+          console.log(`Found ${data.length} tasks using parent_task`);
+        } else if (error) {
+          directError = error;
+        }
+      }
+      
+      if (directError && directTasks.length === 0) {
+        console.error("Error fetching direct tasks:", directError);
+        // Don't throw if we have no tasks - that's a valid state
+        if (directError.code !== 'PGRST116') { // PGRST116 = no rows returned
+          throw directError;
+        }
+      }
+      
+      // Collect all task names to find nested subtasks
+      const allTaskNames = new Set<string>();
+      const allTasks: any[] = [...(directTasks || [])];
+      
+      // Add all direct task names
+      directTasks?.forEach(task => {
+        if (task.task_name) {
+          allTaskNames.add(task.task_name);
+        }
+      });
+      
+      // Recursively fetch all subtasks
+      let foundNewTasks = true;
+      let iterations = 0;
+      const maxIterations = 100; // Safety limit
+      
+      while (foundNewTasks && iterations < maxIterations) {
+        foundNewTasks = false;
+        iterations++;
+        const currentTaskNames = Array.from(allTaskNames);
+        
+        if (currentTaskNames.length > 0) {
+          // Fetch all subtasks of current tasks
+          const { data: subtasks, error: subtasksError } = await supabase
+            .from("tasks")
+            .select("*")
+            .in("parent_task", currentTaskNames)
+            .order("task_position", { ascending: true });
+          
+          if (subtasksError) {
+            console.error("Error fetching subtasks:", subtasksError);
+            // Don't throw - just log and continue with what we have
+            break;
+          }
+          
+          if (subtasks && subtasks.length > 0) {
+            for (const subtask of subtasks) {
+              // Only add if not already in allTasks
+              if (!allTasks.find(t => t.id === subtask.id)) {
+                allTasks.push(subtask);
+                if (subtask.task_name && !allTaskNames.has(subtask.task_name)) {
+                  allTaskNames.add(subtask.task_name);
+                  foundNewTasks = true;
+                }
+              }
+            }
+          }
+        }
+      }
+      
+      console.log("Fetched tasks (including subtasks):", allTasks.length);
+      return allTasks;
     },
     enabled: !!projectId && !!project,
+    retry: 1,
   });
-
-  // Calculate project progress from level 2 tasks (direct children)
-  const calculatedProjectProgress = useMemo(() => {
-    if (!projectTask || !tasks.length) return 0;
-    
-    const level2Tasks = tasks.filter(t => t.parent_id === projectTask.id);
-    if (level2Tasks.length === 0) return 0;
-    
-    const totalProgress = level2Tasks.reduce((sum, task) => sum + (task.progress || 0), 0);
-    return Math.round(totalProgress / level2Tasks.length);
-  }, [projectTask, tasks]);
-
-  // Update project task progress when level 2 tasks change
-  const updateProjectProgress = useMutation({
-    mutationFn: async (progress: number) => {
-      if (!projectTask) return;
-      const { error } = await supabase
-        .from("tasks")
-        .update({ progress })
-        .eq("id", projectTask.id);
-      
-      if (error) throw error;
-    },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["tasks", projectId] });
-    },
-  });
-
-  useEffect(() => {
-    if (projectTask && calculatedProjectProgress !== projectTask.progress) {
-      updateProjectProgress.mutate(calculatedProjectProgress);
-    }
-  }, [calculatedProjectProgress, projectTask]);
 
   const buildTaskTree = (flatTasks: any[]): Task[] => {
     const taskMap = new Map<string, Task>();
     const rootTasks: Task[] = [];
+    let projectTask: Task | null = null;
 
-    // Filter out project task from regular tasks
-    const projectTaskId = projectTask?.id;
-    const regularTasks = flatTasks.filter(t => t.id !== projectTaskId);
-
-    regularTasks.forEach(task => {
-      taskMap.set(task.id, { ...task, children: [] });
-    });
-
-    regularTasks.forEach(task => {
-      const taskNode = taskMap.get(task.id)!;
-      if (task.parent_id) {
-        const parent = taskMap.get(task.parent_id);
-        if (parent) {
-          parent.children!.push(taskNode);
-        }
-      } else {
-        // If task has no parent, it should be a child of project task
-        if (projectTask) {
-          if (!taskMap.has(projectTask.id)) {
-            taskMap.set(projectTask.id, { ...projectTask, children: [] });
-          }
-          taskMap.get(projectTask.id)!.children!.push(taskNode);
-      } else {
-        rootTasks.push(taskNode);
-        }
-      }
-    });
-
-    // Return project task as root if it exists, otherwise return root tasks
-    if (projectTask && taskMap.has(projectTask.id)) {
-      return [taskMap.get(projectTask.id)!];
+    // Add project as root task (position = 0, appears first)
+    if (project) {
+      projectTask = {
+        id: project.id,
+        name: project.task_name || project.name,
+        description: project.description,
+        assignee: project.task_assignee,
+        progress: 0, // Progress is calculated separately
+        design_progress: project.design_progress || 0,
+        manufacture_progress: project.manufacturing_progress || 0,
+        test_progress: project.testing_progress || 0,
+        start_date: project.start_date,
+        end_date: project.end_date,
+        team_id: null,
+        is_milestone: project.is_milestone || false,
+        parent_id: null,
+        parent_task: null,
+        children: []
+      };
+      rootTasks.push(projectTask);
+      taskMap.set(project.id, projectTask);
     }
-    return rootTasks;
-  };
 
-  const displayTasks = useMemo(() => {
-    if (!tasks.length) return [];
-    const taskMap = new Map<string, Task>();
-    const rootTasks: Task[] = [];
-
-    // Filter out project task from regular tasks
-    const projectTaskId = projectTask?.id;
-    const regularTasks = tasks.filter(t => t.id !== projectTaskId);
-
-    regularTasks.forEach(task => {
-      taskMap.set(task.id, { ...task, children: [] });
+    // Process all tasks
+    flatTasks.forEach(task => {
+      taskMap.set(task.id, { 
+        ...task, 
+        name: task.task_name || task.name,
+        children: [] 
+      });
     });
 
-    regularTasks.forEach(task => {
+    flatTasks.forEach(task => {
       const taskNode = taskMap.get(task.id)!;
-      if (task.parent_id) {
-        const parent = taskMap.get(task.parent_id);
+      // Check if task has parent_task (text field) instead of parent_id
+      if (task.parent_task) {
+        // Find parent by task_name
+        const parent = Array.from(taskMap.values()).find(t => t.name === task.parent_task);
         if (parent) {
-          parent.children!.push(taskNode);
+          parent.children = parent.children || [];
+          parent.children.push(taskNode);
+        } else if (projectTask && task.parent_task === (project.task_name || project.name)) {
+          // Task's parent_task matches project name
+          projectTask.children = projectTask.children || [];
+          projectTask.children.push(taskNode);
         }
       } else {
-        // If task has no parent, it should be a child of project task
+        // If task has no parent_task, it should be a child of project task
         if (projectTask) {
-          if (!taskMap.has(projectTask.id)) {
-            taskMap.set(projectTask.id, { ...projectTask, children: [] });
-          }
-          taskMap.get(projectTask.id)!.children!.push(taskNode);
+          projectTask.children = projectTask.children || [];
+          projectTask.children.push(taskNode);
         } else {
           rootTasks.push(taskNode);
         }
       }
     });
 
-    // Return project task as root if it exists, otherwise return root tasks
+    // Sort children by created_at (oldest first) instead of alphabetical
+    const sortChildren = (task: Task) => {
+      if (task.children && task.children.length > 0) {
+        task.children.sort((a, b) => {
+          const dateA = a.created_at ? new Date(a.created_at).getTime() : 0;
+          const dateB = b.created_at ? new Date(b.created_at).getTime() : 0;
+          return dateA - dateB; // Oldest first
+        });
+        // Recursively sort children's children
+        task.children.forEach(sortChildren);
+      }
+    };
+
+    // Sort all children recursively
     if (projectTask && taskMap.has(projectTask.id)) {
+      sortChildren(taskMap.get(projectTask.id)!);
       return [taskMap.get(projectTask.id)!];
     }
+    rootTasks.forEach(sortChildren);
     return rootTasks;
-  }, [tasks, projectTask]);
+  };
+
+  const displayTasks = useMemo(() => {
+    const taskMap = new Map<string, Task>();
+    const rootTasks: Task[] = [];
+
+    // Add project as root task (position = 0, appears first)
+    if (project) {
+      const projectTask: Task = {
+        id: project.id,
+        name: project.task_name || project.name,
+        description: project.description,
+        assignee: project.task_assignee,
+        progress: 0, // Progress is calculated separately
+        design_progress: project.design_progress || 0,
+        manufacturing_progress: project.manufacturing_progress || 0,
+        testing_progress: project.testing_progress || 0,
+        start_date: project.start_date,
+        end_date: project.end_date,
+        team_id: null,
+        is_milestone: project.is_milestone || false,
+        parent_id: null,
+        task_position: -1, // Projects have position -1
+        children: []
+      };
+      rootTasks.push(projectTask);
+      taskMap.set(project.id, projectTask);
+    }
+
+    // Process all tasks
+    tasks.forEach(task => {
+      taskMap.set(task.id, { 
+        ...task, 
+        name: task.task_name || task.name,
+        children: [] 
+      });
+    });
+
+    // First pass: link all tasks to their parents
+    tasks.forEach(task => {
+      const taskNode = taskMap.get(task.id)!;
+      
+      // Skip if this is the project itself
+      if (task.id === project?.id) {
+        return;
+      }
+      
+      // Link tasks by parent_task (text field)
+      if (task.parent_task) {
+        // Find parent by task_name - check both name and task_name fields
+        const parent = Array.from(taskMap.values()).find(
+          t => {
+            const parentName = t.name || t.task_name || '';
+            const taskParentName = task.parent_task || '';
+            return parentName === taskParentName;
+          }
+        );
+        
+        if (parent) {
+          parent.children = parent.children || [];
+          parent.children.push(taskNode);
+          console.log(`Linked task "${task.task_name || task.name}" to parent "${parent.name || parent.task_name}"`);
+        } else {
+          // If parent not found, check if it's the project
+          const projectName = project?.task_name || project?.name || '';
+          if (project && task.parent_task === projectName) {
+            const projectTask = taskMap.get(project.id);
+            if (projectTask) {
+              projectTask.children = projectTask.children || [];
+              projectTask.children.push(taskNode);
+              console.log(`Linked task "${task.task_name || task.name}" to project`);
+            }
+          } else {
+            // Parent not found - this might be a data inconsistency
+            // For now, add to root or project as fallback
+            console.warn(`Parent task "${task.parent_task}" not found for task "${task.task_name || task.name}". Available tasks:`, Array.from(taskMap.values()).map(t => t.name || t.task_name));
+            if (project) {
+              const projectTask = taskMap.get(project.id);
+              if (projectTask) {
+                projectTask.children = projectTask.children || [];
+                projectTask.children.push(taskNode);
+              }
+            } else {
+              rootTasks.push(taskNode);
+            }
+          }
+        }
+      } else {
+        // Tasks with no parent_task are direct children of project
+        if (project) {
+          const projectTask = taskMap.get(project.id);
+          if (projectTask) {
+            projectTask.children = projectTask.children || [];
+            projectTask.children.push(taskNode);
+            console.log(`Linked root task "${task.task_name || task.name}" to project`);
+          }
+        } else {
+          rootTasks.push(taskNode);
+        }
+      }
+    });
+
+    // Sort children by created_at (oldest first) instead of alphabetical
+    const sortChildren = (task: Task) => {
+      if (task.children && task.children.length > 0) {
+        task.children.sort((a, b) => {
+          const dateA = a.created_at ? new Date(a.created_at).getTime() : 0;
+          const dateB = b.created_at ? new Date(b.created_at).getTime() : 0;
+          return dateA - dateB; // Oldest first
+        });
+        // Recursively sort children's children
+        task.children.forEach(sortChildren);
+      }
+    };
+
+    // Return project as root if it exists, otherwise return root tasks
+    const result = project && taskMap.has(project.id) 
+      ? [taskMap.get(project.id)!] 
+      : rootTasks;
+    
+    // Sort all children recursively by created_at
+    result.forEach(sortChildren);
+    
+    console.log("Final task tree - Project:", project?.task_name || project?.name);
+    console.log("Final task tree - Total tasks:", result.length);
+    if (result.length > 0 && result[0].children) {
+      console.log("Final task tree - Children count:", result[0].children.length);
+    }
+    
+    return result;
+  }, [tasks, project]);
 
   const deleteTask = useMutation({
     mutationFn: async (taskId: string) => {
-      const { error } = await supabase
+      // First, get the task to find its task_name
+      const { data: taskToDelete, error: fetchError } = await supabase
         .from("tasks")
-        .delete()
-        .eq("id", taskId);
+        .select("task_name")
+        .eq("id", taskId)
+        .single();
       
-      if (error) throw error;
+      if (fetchError) {
+        throw new Error(`Failed to fetch task: ${fetchError.message}`);
+      }
+      
+      if (!taskToDelete || !taskToDelete.task_name) {
+        throw new Error("Task not found or missing task_name");
+      }
+      
+      const taskName = taskToDelete.task_name;
+      
+      // Collect all subtask names to delete (recursively)
+      const taskNamesToDelete = new Set<string>();
+      taskNamesToDelete.add(taskName); // Include the task itself
+      
+      // Recursively find all subtasks
+      let foundNewTasks = true;
+      let iterations = 0;
+      const maxIterations = 100; // Safety limit
+      
+      while (foundNewTasks && iterations < maxIterations) {
+        foundNewTasks = false;
+        iterations++;
+        const currentTaskNames = Array.from(taskNamesToDelete);
+        
+        // Fetch all subtasks in one query
+        const { data: allSubtasks } = await supabase
+          .from("tasks")
+          .select("task_name")
+          .in("parent_task", currentTaskNames);
+        
+        if (allSubtasks && allSubtasks.length > 0) {
+          for (const subtask of allSubtasks) {
+            if (subtask.task_name && !taskNamesToDelete.has(subtask.task_name)) {
+              taskNamesToDelete.add(subtask.task_name);
+              foundNewTasks = true;
+            }
+          }
+        }
+      }
+      
+      // Delete all tasks (including the original and all subtasks)
+      if (taskNamesToDelete.size > 0) {
+        const taskNamesArray = Array.from(taskNamesToDelete);
+        
+        // Delete in batches to avoid query size limits
+        const batchSize = 100;
+        for (let i = 0; i < taskNamesArray.length; i += batchSize) {
+          const batch = taskNamesArray.slice(i, i + batchSize);
+          const { error: deleteError } = await supabase
+            .from("tasks")
+            .delete()
+            .in("task_name", batch);
+          
+          if (deleteError) {
+            throw new Error(`Failed to delete tasks: ${deleteError.message}`);
+          }
+        }
+      }
+      
+      return { deletedCount: taskNamesToDelete.size };
     },
-    onSuccess: () => {
+    onSuccess: (result) => {
       queryClient.invalidateQueries({ queryKey: ["tasks", projectId] });
-      toast.success("Task deleted successfully");
+      const message = result.deletedCount > 1 
+        ? `Task and ${result.deletedCount - 1} subtask(s) deleted successfully`
+        : "Task deleted successfully";
+      toast.success(message);
+    },
+    onError: (error: any) => {
+      const errorMessage = error?.message || "Unknown error occurred";
+      toast.error(`Failed to delete task: ${errorMessage}`);
+      console.error("Delete task error:", error);
     },
   });
 
@@ -350,7 +584,7 @@ export const ListView = ({ projectId }: ListViewProps) => {
                 {isExpanded ? (
                   <ChevronDown className="h-4 w-4 text-primary" />
                 ) : (
-                  <ChevronRight className="h-4 w-4" />
+                  <ChevronRight className="h-4 w-4 text-red-500" />
                 )}
               </Button>
             ) : (
@@ -422,37 +656,6 @@ export const ListView = ({ projectId }: ListViewProps) => {
             )}
           </div>
 
-          {/* Menu - Always visible */}
-          <div className="ml-4 mr-2" onClick={(e) => e.stopPropagation()}>
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <Button 
-                  variant="ghost" 
-                  size="sm" 
-                  className="h-9 w-9 p-0 opacity-100 hover:opacity-100 transition-opacity rounded-lg border border-border/30 animated-bg hover:animated-bg"
-                >
-                  <MoreHorizontal className="h-5 w-5 text-white relative z-10" />
-                </Button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end" className="w-48">
-                <DropdownMenuItem onClick={() => setSelectedTask(task)}>
-                  Edit Task
-                </DropdownMenuItem>
-                <DropdownMenuItem onClick={() => {
-                  setParentTaskId(task.id);
-                  setIsCreateDialogOpen(true);
-                }}>
-                  Add Subtask
-                </DropdownMenuItem>
-                <DropdownMenuItem 
-                  onClick={() => deleteTask.mutate(task.id)}
-                  className="text-destructive focus:text-destructive"
-                >
-                  Delete Task
-                </DropdownMenuItem>
-              </DropdownMenuContent>
-            </DropdownMenu>
-          </div>
         </div>
 
         {/* Children */}
@@ -465,11 +668,51 @@ export const ListView = ({ projectId }: ListViewProps) => {
     );
   };
 
-  if (isLoading) {
+  // Show loading state
+  if (isLoading || !project) {
     return (
       <div className="flex flex-col items-center justify-center py-20 gap-4">
         <div className="w-16 h-16 rounded-2xl bg-muted shimmer" />
-        <div className="text-muted-foreground">Loading tasks...</div>
+        <div className="text-muted-foreground">
+          {isLoading ? "Loading tasks..." : "Loading project..."}
+        </div>
+      </div>
+    );
+  }
+
+  // Show error states
+  if (tasksError) {
+    console.error("Tasks query error:", tasksError);
+    return (
+      <div className="flex flex-col items-center justify-center py-20 gap-4">
+        <div className="text-destructive font-semibold">Error loading tasks</div>
+        <div className="text-sm text-muted-foreground">
+          {tasksError instanceof Error ? tasksError.message : String(tasksError)}
+        </div>
+        <Button 
+          onClick={() => queryClient.invalidateQueries({ queryKey: ["tasks", projectId] })}
+          variant="outline"
+        >
+          Retry
+        </Button>
+      </div>
+    );
+  }
+
+  if (projectError) {
+    console.error("Project query error:", projectError);
+    return (
+      <div className="flex flex-col items-center justify-center py-20 gap-4">
+        <div className="text-destructive font-semibold">Error loading project</div>
+        <div className="text-sm text-muted-foreground">
+          {projectError instanceof Error ? projectError.message : String(projectError)}
+        </div>
+        <Button 
+          onClick={() => queryClient.invalidateQueries({ queryKey: ["project", projectId] })}
+          variant="outline"
+        >
+          Retry
+        </Button>
       </div>
     );
   }
@@ -484,16 +727,6 @@ export const ListView = ({ projectId }: ListViewProps) => {
             {displayTasks.length > 0 && displayTasks[0]?.children ? displayTasks[0].children.length : 0} task{displayTasks.length > 0 && displayTasks[0]?.children && displayTasks[0].children.length !== 1 ? 's' : ''} in this project
           </p>
         </div>
-        <Button 
-          onClick={() => {
-            setParentTaskId(null);
-            setIsCreateDialogOpen(true);
-          }} 
-          className="gap-2 h-11 px-6 font-semibold bg-primary hover:bg-primary/90 shadow-lg shadow-primary/30"
-        >
-          <Plus className="h-5 w-5" />
-          Add Task
-        </Button>
       </div>
 
       {/* Task List */}
@@ -507,7 +740,7 @@ export const ListView = ({ projectId }: ListViewProps) => {
           <div className="w-10" />
         </div>
         
-        {tasks.length === 0 ? (
+        {(!tasks || tasks.length === 0) ? (
           <div className="flex flex-col items-center justify-center py-20 text-center">
             <div className="w-20 h-20 rounded-2xl bg-muted/50 flex items-center justify-center mb-4">
               <Plus className="h-10 w-10 text-muted-foreground/50" />

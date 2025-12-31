@@ -9,8 +9,9 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Button } from "@/components/ui/button";
-import { Pencil, AlertCircle } from "lucide-react";
+import { Pencil, AlertCircle, Trash2 } from "lucide-react";
 import { EditProjectDialog } from "@/components/dialogs/EditProjectDialog";
+import { DeleteProjectDialog } from "@/components/dialogs/DeleteProjectDialog";
 import { toast } from "sonner";
 
 interface ProjectSelectorProps {
@@ -20,6 +21,7 @@ interface ProjectSelectorProps {
 
 export const ProjectSelector = ({ selectedProjectId, onSelectProject }: ProjectSelectorProps) => {
   const [isEditOpen, setIsEditOpen] = useState(false);
+  const [isDeleteOpen, setIsDeleteOpen] = useState(false);
 
   const { data: projects = [], isLoading, error } = useQuery({
     queryKey: ["projects"],
@@ -96,23 +98,48 @@ export const ProjectSelector = ({ selectedProjectId, onSelectProject }: ProjectS
       )}
 
       {selectedProject && (
-        <Button
-          variant="ghost"
-          size="icon"
-          className="h-9 w-9"
-          onClick={() => setIsEditOpen(true)}
-          title="Edit project name"
-        >
-          <Pencil className="h-4 w-4" />
-        </Button>
+        <>
+          <Button
+            variant="ghost"
+            size="icon"
+            className="h-9 w-9"
+            onClick={() => setIsEditOpen(true)}
+            title="Edit project name"
+          >
+            <Pencil className="h-4 w-4" />
+          </Button>
+          <Button
+            variant="ghost"
+            size="icon"
+            className="h-9 w-9 text-destructive hover:text-destructive"
+            onClick={() => setIsDeleteOpen(true)}
+            title="Delete project"
+          >
+            <Trash2 className="h-4 w-4" />
+          </Button>
+        </>
       )}
 
       {selectedProject && (
-        <EditProjectDialog
-          project={selectedProject}
-          open={isEditOpen}
-          onOpenChange={setIsEditOpen}
-        />
+        <>
+          <EditProjectDialog
+            project={selectedProject}
+            open={isEditOpen}
+            onOpenChange={setIsEditOpen}
+          />
+          <DeleteProjectDialog
+            project={selectedProject}
+            open={isDeleteOpen}
+            onOpenChange={(open) => {
+              setIsDeleteOpen(open);
+            }}
+            onDeleted={() => {
+              // Clear selection after deletion by selecting empty string
+              // The parent component should handle null/empty string
+              onSelectProject("");
+            }}
+          />
+        </>
       )}
     </div>
   );
