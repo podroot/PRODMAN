@@ -34,11 +34,7 @@ npm install
 VITE_SUPABASE_URL=your_supabase_url
 VITE_SUPABASE_PUBLISHABLE_KEY=your_supabase_anon_key
 
-# Start development server
-npm run dev
-```
 
-Visit `http://localhost:5173` to see your app!
 
 ## Technologies
 
@@ -49,14 +45,7 @@ Visit `http://localhost:5173` to see your app!
 - **Routing**: React Router
 - **Drag & Drop**: dnd-kit
 
-## Scripts
 
-```bash
-npm run dev          # Start development server
-npm run build        # Build for production
-npm run preview      # Preview production build
-npm run lint         # Run ESLint
-```
 
 ## License
 
